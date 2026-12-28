@@ -1,21 +1,20 @@
-# The Tree of Christian Thought (`christ.syedraza.com`)
+# The Constellations of Christianities (christ.syedraza.com)
 
-An interactive HTML5 Canvas 2D intellectual genealogy mapping Christian thinkers across 21 centuries—built as part of **Networks of Knowledge** (`atlas.syedraza.com` / `syedraza.com`).
+An open-access, exploratory sociological atlas of Christian intellectual worlds spanning twenty-one centuries as part of Syed Raza's Public Sociology projects.
 
-## Features
-- **High-Density 60 FPS Canvas Engine**: Viewport frustum culling + greedy screen-space label collision avoidance designed to scale smoothly to 600–1,500+ thinkers.
-- **Three Deterministic Layouts**: `Tree` (chronological era hierarchy), `Spread` (8 parallel tradition streams), and `Centuries` (horizontal century bands with sticky labels).
-- **Spreadsheet-Driven Workflow**: Automatically loads `./data/christianity.json` (or `./data/christianity.xlsx` via SheetJS) and supports drag-and-drop `.xlsx`/`.json` uploads directly in the browser.
-- **Scholarly Drawer & Check Chain**: Click any node to trace upstream teachers (amber) and downstream heirs (cyan), inspect contested classifications, verify cited sources, and step backward along the shortest BFS path to Apostolic roots.
-- **Deep Linking**: Share specific thinkers and layouts via URL hash, e.g., `https://christ.syedraza.com/#thinker=augustine&layout=centuries`.
+## Version 2
+- 364 thinker profiles across 13 interpretive tradition groupings.
+- 247 relationship records with explicit categories, evidence notes, and source leads; 32 controversy records and 24 institutional milestones.
+- Three network layouts (Tree, Spread, Centuries), searchable directory, controversy explorer, historical/contextual timeline, and geographic explorer with approximate location coordinates.
+- Distinct styling and controls for mentorship, textual reception, other ties, and provisional research leads (hidden by default).
+- Transmission tracing follows eligible earlier links and reports when a first-century profile cannot be reached. Paths are not ecclesiastical succession or proof of continuous direct mentorship.
+- Touch pan/pinch, zoom controls, keyboard pan and zoom, keyboard-accessible directory/search, and portfolio navigation.
+- Separate evidence status for individual records. Much of the expansion is preliminary; named sources often require passage-level review. Comparative/contextual links do not establish direct transmission. Dates and mapped coordinates may be approximate; selection and categories are editorial, not exhaustive or definitive.
 
-## Updating the Dataset
-1. Open `data/christianity.xlsx` in Excel or Google Sheets.
-2. Add rows to `Thinkers`, `Lineages`, `Debates`, and `Sources`.
-3. Either drag-and-drop the updated `.xlsx` onto `christ.syedraza.com` and click **Key & Export -> Download JSON** to replace `data/christianity.json`, OR delete `data/christianity.json` so the site fetches `data/christianity.xlsx` directly.
+## Updating the dataset
+The canonical dataset is `data/christianity.json`. Use Key & Export to download the current JSON or Excel workbook. The bundled legacy spreadsheet is retained as the initial proof-of-concept snapshot; the in-browser export contains the new records. Upload a compatible JSON or workbook to explore a local revision before replacing the canonical file.
 
-## Deployment (GitHub Pages + GoDaddy)
-1. Push this repository to `github.com/syedraza404/christ` (branch `main`).
-2. In GitHub: **Settings -> Pages -> Build and deployment -> Deploy from a branch (`main` / `/ (root)`)**.
-3. In GoDaddy DNS for `syedraza.com`: add a `CNAME` record with Host `christ` pointing to `syedraza404.github.io`.
-4. Return to GitHub Pages settings, verify `christ.syedraza.com` appears as the custom domain (read from `CNAME`), and enable **Enforce HTTPS** once DNS propagates.
+Workbook sheets: Thinkers, Lineages, Debates, Sources; optional Traditions, Context, Places. The data schema includes citation, evidence_status, topic, review_status, and place fields.
+
+## Deployment
+GitHub Pages, main branch, root directory. The CNAME and URL remain unchanged.
