@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Tree of Christian Thought | Networks of Knowledge</title>
+  <meta name="description" content="Interactive 21-century genealogy of Christian thinkers, schools of thought, teacher-student chains, and major theological debates." />
+  <link rel="canonical" href="https://christ.syedraza.com/" />
+  <meta property="og:title" content="The Tree of Christian Thought" />
+  <meta property="og:description" content="Interactive map of Christian thinkers, intellectual lineages, and theological debates from the 1st to the 21st century." />
+  <meta property="og:url" content="https://christ.syedraza.com/" />
+  <meta property="og:type" content="website" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #111827;
+      --panel-2: #172033;
+      --border: #243047;
+      --text: #e5edf8;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --amber: #f59e0b;
+      --cyan: #22d3ee;
+      --red: #f87171;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg); color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    canvas#board {
+      display: block; width: 100vw; height: 100vh; cursor: grab;
+    }
+    canvas#board.dragging { cursor: grabbing; }
+
+    /* Top Toolbar */
+    .topbar {
+      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 20;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      pointer-events: none;
+    }
+    .bar-group {
+      pointer-events: auto;
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      border-radius: 10px;
+      padding: 6px 10px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    .brand {
+      display: flex; flex-direction: column; line-height: 1.15; padding-right: 6px;
+    }
+    .brand-title { font-weight: 700; font-size: 14px; letter-spacing: -0.01em; color: #f8fafc; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+    .brand-sub a { color: var(--accent); text-decoration: none; }
+    .brand-sub a:hover { text-decoration: underline; }
+
+    .btn {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 6px 10px; font-size: 12px; font-weight: 500;
+      cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
+    }
+    .btn:hover { background: #1f2b44; border-color: #3b4d70; }
+    .btn.active { background: #1d4ed8; border-color: #3b82f6; color: #fff; }
+    .btn.toggle-on { background: rgba(56, 189, 248, 0.18); border-color: var(--accent); color: #e0f2fe; }
+    .btn.debates-on { background: rgba(248, 113, 113, 0.18); border-color: var(--red); color: #fee2e2; }
+
+    .search-wrap { position: relative; }
+    .search-input {
+      background: #0d1424; border: 1px solid var(--border); color: var(--text);
+      border-radius: 7px; padding: 6px 10px; font-size: 12px; width: 210px; outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .search-results {
+      position: absolute; top: 34px; left: 0; width: 280px; max-height: 300px; overflow-y: auto;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 9px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.55); display: none; z-index: 40;
+    }
+    .search-item {
+      padding: 8px 10px; cursor: pointer; border-bottom: 1px solid rgba(36,48,71,0.5);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .search-item:hover { background: var(--panel-2); }
+    .search-item-name { font-size: 12.5px; font-weight: 600; }
+    .search-item-meta { font-size: 11px; color: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Bottom Legend Bar */
+    .legend-bar {
+      position: fixed; bottom: 12px; left: 12px; right: 205px; z-index: 15;
+      display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none;
+    }
+    .pill {
+      pointer-events: auto;
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(17, 24, 39, 0.9); border: 1px solid var(--border);
+      padding: 5px 9px; border-radius: 999px; font-size: 11.5px; color: var(--text);
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .pill:hover { border-color: #475569; }
+    .pill.dimmed { opacity: 0.35; }
+    .pill.selected { border-color: #fff; background: #1e293b; }
+
+    /* Minimap */
+    .minimap-wrap {
+      position: fixed; bottom: 12px; right: 12px; z-index: 15;
+      background: rgba(11, 15, 23, 0.92); border: 1px solid var(--border);
+      border-radius: 10px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    canvas#minimap { display: block; width: 176px; height: 110px; border-radius: 6px; cursor: pointer; }
+    .minimap-meta {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 4px; font-size: 10.5px; color: var(--muted);
+    }
+
+    /* Slide-over Detail Drawer */
+    .drawer {
+      position: fixed; top: 0; right: -440px; width: 420px; max-width: 94vw; height: 100vh;
+      background: rgba(15, 22, 36, 0.97); border-left: 1px solid var(--border);
+      backdrop-filter: blur(14px); z-index: 35; transition: right 0.24s cubic-bezier(.22,1,.36,1);
+      display: flex; flex-direction: column; box-shadow: -12px 0 36px rgba(0,0,0,0.6);
+    }
+    .drawer.open { right: 0; }
+    .drawer-header {
+      padding: 16px 18px 12px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    }
+    .drawer-title { font-size: 20px; font-weight: 700; margin: 0 0 4px; color: #f8fafc; }
+    .drawer-dates { font-size: 12.5px; color: var(--muted); }
+    .drawer-close {
+      background: transparent; border: 1px solid var(--border); color: var(--muted);
+      border-radius: 7px; width: 30px; height: 30px; font-size: 16px; cursor: pointer;
+    }
+    .drawer-close:hover { color: #fff; border-color: #64748b; }
+    .drawer-body {
+      padding: 16px 18px 28px; overflow-y: auto; flex: 1;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag {
+      font-size: 11px; padding: 3px 8px; border-radius: 999px;
+      background: rgba(148, 163, 184, 0.14); border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #cbd5e1;
+    }
+    .sec-label {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted); margin-bottom: 6px;
+    }
+    .drawer-summary { font-size: 13.5px; line-height: 1.55; color: #dce5f2; margin: 0; }
+    .disputed-box {
+      background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 9px; padding: 10px 12px; font-size: 12.5px; line-height: 1.5; color: #fde68a;
+    }
+    .disputed-box strong { display: block; margin-bottom: 3px; color: #fbbf24; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .link-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px;
+      padding: 5px 9px; font-size: 12px; color: var(--text); cursor: pointer; margin: 0 5px 6px 0;
+    }
+    .link-chip:hover { border-color: var(--accent); background: #1e2d47; }
+    .link-chip.up { border-left: 3px solid var(--amber); }
+    .link-chip.down { border-left: 3px solid var(--cyan); }
+    .debate-card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 9px 11px; margin-bottom: 7px; font-size: 12.5px; line-height: 1.45;
+    }
+    .debate-card.critique { border-left: 3px solid var(--red); }
+    .debate-card.defense { border-left: 3px solid var(--green); }
+    .chain-box {
+      background: rgba(34, 211, 238, 0.08); border: 1px solid rgba(34, 211, 238, 0.3);
+      border-radius: 9px; padding: 11px 12px;
+    }
+    .chain-step {
+      display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px;
+      cursor: pointer; font-size: 12.5px;
+    }
+    .chain-step:hover { background: rgba(255,255,255,0.06); }
+    .chain-step.current { background: rgba(56, 189, 248, 0.2); font-weight: 600; }
+    .source-item { font-size: 11.5px; color: var(--muted); line-height: 1.45; margin-bottom: 5px; }
+
+    /* Tooltip */
+    .tooltip {
+      position: fixed; pointer-events: none; z-index: 50; display: none;
+      max-width: 310px; background: rgba(11, 15, 23, 0.96); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 11px; font-size: 12px; line-height: 1.45;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.6);
+    }
+
+    /* Key & Export Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.68); z-index: 60;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      width: 640px; max-width: 100%; max-height: 88vh; overflow-y: auto;
+      padding: 20px 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.7);
+    }
+    .modal h2 { margin: 0 0 10px; font-size: 18px; }
+    .key-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin: 12px 0 18px; }
+    .key-item {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+      font-size: 12px; line-height: 1.4;
+    }
+    .key-item-head { display: flex; align-items: center; gap: 7px; font-weight: 600; margin-bottom: 4px; }
+
+    /* Drag-and-drop overlay */
+    .drop-overlay {
+      position: fixed; inset: 0; z-index: 80; display: none;
+      background: rgba(11, 15, 23, 0.85); border: 3px dashed var(--accent);
+      align-items: center; justify-content: center; flex-direction: column; gap: 8px;
+      font-size: 20px; font-weight: 700; color: #e0f2fe;
+    }
+    .drop-overlay.active { display: flex; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: #1e293b; border: 1px solid var(--accent); color: #f8fafc;
+      padding: 8px 14px; border-radius: 8px; font-size: 12.5px; z-index: 90;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <canvas id="board"></canvas>
+
+  <div class="topbar">
+    <div class="bar-group">
+      <div class="brand">
+        <span class="brand-title">The Tree of Christian Thought</span>
+        <span class="brand-sub"><a href="https://atlas.syedraza.com" target="_blank" rel="noopener">Networks of Knowledge</a> · <span id="statBadge">Loading...</span></span>
+      </div>
+    </div>
+
+    <div class="bar-group">
+      <button class="btn active" data-layout="tree">Tree</button>
+      <button class="btn" data-layout="spread">Spread</button>
+      <button class="btn" data-layout="centuries">Centuries</button>
+    </div>
+
+    <div class="bar-group">
+      <button class="btn toggle-on" id="toggleTeachers">Teachers</button>
+      <button class="btn toggle-on" id="toggleInfluences">Influences</button>
+      <button class="btn" id="toggleDebates">Books &amp; Debates</button>
+      <button class="btn toggle-on" id="toggleNames">Names</button>
+    </div>
+
+    <div class="bar-group search-wrap">
+      <input type="text" class="search-input" id="searchInput" placeholder="Search thinkers, works, tags..." autocomplete="off" />
+      <div class="search-results" id="searchResults"></div>
+    </div>
+
+    <div class="bar-group">
+      <button class="btn" id="btnFit">Fit</button>
+      <button class="btn" id="btnUpload">Load .xlsx / .json</button>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.json" style="display:none" />
+      <button class="btn" id="btnKey">Key &amp; Export</button>
+    </div>
+  </div>
+
+  <div class="legend-bar" id="legendBar"></div>
+
+  <div class="minimap-wrap">
+    <canvas id="minimap" width="352" height="220"></canvas>
+    <div class="minimap-meta">
+      <span id="zoomReadout">100%</span>
+      <span id="dataSourceLabel">Embedded</span>
+    </div>
+  </div>
+
+  <aside class="drawer" id="drawer">
+    <div class="drawer-header">
+      <div>
+        <h2 class="drawer-title" id="dName"></h2>
+        <div class="drawer-dates" id="dDates"></div>
+      </div>
+      <button class="drawer-close" id="drawerClose" title="Close">&times;</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <div class="tooltip" id="tooltip"></div>
+
+  <div class="modal-backdrop" id="keyModal">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h2>Key, Legend &amp; Data Export</h2>
+        <button class="drawer-close" id="keyClose">&times;</button>
+      </div>
+      <p style="font-size:13px; color:var(--muted); margin:0 0 12px; line-height:1.5;">
+        Zoom in to inspect full cards, dates, and creedal tags. Click any thinker to highlight upstream mentors (<span style="color:var(--amber)">amber</span>) and downstream heirs (<span style="color:var(--cyan)">cyan</span>), or run <strong>Check Chain</strong> to step back to 1st-century roots. Drop any 4-sheet <code>.xlsx</code> workbook onto the canvas to load up to 1,500+ thinkers.
+      </p>
+      <div class="key-grid" id="keyGrid"></div>
+      <div class="sec-label">Edge Encoding</div>
+      <div style="font-size:12.5px; color:#cbd5e1; line-height:1.6; margin-bottom:16px;">
+        • <strong>Solid line:</strong> Direct teacher-student or immediate circle lineage<br/>
+        • <strong>Dotted line:</strong> Cross-generational intellectual influence<br/>
+        • <strong style="color:var(--red)">Red dashed arc:</strong> Theological critique / refutation<br/>
+        • <strong style="color:var(--green)">Green solid arc:</strong> Defense / systematic synthesis
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        <button class="btn active" id="btnExportXlsx">Download christianity.xlsx (4-Sheet Template)</button>
+        <button class="btn" id="btnExportJson">Download christianity.json</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="drop-overlay" id="dropOverlay">
+    <div>Drop .xlsx or .json dataset here</div>
+    <div style="font-size:13px; font-weight:400; color:var(--muted)">Expected sheets: Thinkers, Lineages, Debates, Sources</div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const EMBEDDED_DATA = {"meta": {"title": "The Tree of Christian Thought", "domain": "christ.syedraza.com", "version": "1.0.0"}, "traditions": [{"id": "apostolic", "label": "Apostolic & Ante-Nicene", "color": "#eab308", "desc": "1st–3rd c. foundational witnesses, Apostolic Fathers, and early apologists before Nicaea."}, {"id": "patristic", "label": "Nicene & Patristic", "color": "#38bdf8", "desc": "4th–6th c. ecumenical conciliar theologians, Cappadocians, and Latin Church Fathers."}, {"id": "oriental", "label": "Syriac & Oriental Orthodox", "color": "#f97316", "desc": "Syriac, Coptic, Armenian, and Ethiopian traditions spanning Miaphysite and Church of the East lineages."}, {"id": "orthodox", "label": "Eastern Orthodox & Byzantine", "color": "#a855f7", "desc": "Byzantine theology, hesychasm, neo-patristic synthesis, and Slavic/Russian Orthodox thinkers."}, {"id": "scholastic", "label": "Catholic Scholastic & Mystical", "color": "#ec4899", "desc": "Medieval monastic, university scholastic, mendicant, and mystical traditions (8th–16th c.)."}, {"id": "modern_catholic", "label": "Modern Catholic", "color": "#ef4444", "desc": "Ressourcement, Vatican II, liberation theology, and contemporary Catholic philosophy (19th–21st c.)."}, {"id": "reformation", "label": "Reformation & Classical Protestant", "color": "#22c55e", "desc": "Magisterial, Radical, Anglican, Puritan, Pietist, and Wesleyan movements (16th–18th c.)."}, {"id": "modern_protestant", "label": "Modern Protestant & Contextual", "color": "#14b8a6", "desc": "Liberal, Neo-Orthodox, Black, Feminist, Process, and Global Protestant theology (19th–21st c.)."}], "thinkers": [{"id": "paul", "name": "Paul of Tarsus", "born": 5, "died": 64, "century": 1, "tradition": "apostolic", "location": "Tarsus / Antioch / Rome", "landmark": true, "creed_tags": "Apostle; Justification; Gentile Mission", "summary": "Pharisee turned apostle to the Gentiles whose epistles form the earliest surviving Christian theological corpus.", "works": "Romans; 1 & 2 Corinthians; Galatians; Philippians", "disputed": "Authorship of the Pastoral Epistles (1-2 Timothy, Titus) and Ephesians/Colossians is debated among historical-critical scholars.", "sources": "S1; S2"}, {"id": "john_evangelist", "name": "John the Evangelist", "born": 10, "died": 100, "century": 1, "tradition": "apostolic", "location": "Galilee / Ephesus", "landmark": true, "creed_tags": "Logos Christology; Johannine", "summary": "Traditional author of the Fourth Gospel and Johannine epistles, introducing Logos Christology and incarnational mysticism.", "works": "Gospel of John; 1-3 John", "disputed": "Modern scholarship often distinguishes John the Apostle, John the Elder, and a wider Johannine community.", "sources": "S1; S2"}, {"id": "clement_rome", "name": "Clement of Rome", "born": 35, "died": 99, "century": 1, "tradition": "apostolic", "location": "Rome", "landmark": false, "creed_tags": "Apostolic Father; Apostolic Succession", "summary": "Early bishop/presbyter of Rome whose letter to Corinth offers the earliest extra-biblical articulation of apostolic succession.", "works": "1 Clement", "disputed": "Whether Rome had a monepiscopal bishop or a council of presbyters during Clement's lifetime remains contested.", "sources": "S1; S3"}, {"id": "ignatius_antioch", "name": "Ignatius of Antioch", "born": 35, "died": 108, "century": 2, "tradition": "apostolic", "location": "Antioch / Rome", "landmark": true, "creed_tags": "Apostolic Father; Eucharist; Episcopacy", "summary": "Syrian bishop martyred in Rome who wrote seven letters defending the real presence in the Eucharist and threefold ministry.", "works": "Letter to the Smyrnaeans; Letter to the Romans; Letter to the Ephesians", "disputed": "Dating of his martyrdom and the authenticity of the longer vs. middle recensions of his letters were settled only in the 17th-19th c.", "sources": "S1; S3"}, {"id": "polycarp", "name": "Polycarp of Smyrna", "born": 69, "died": 155, "century": 2, "tradition": "apostolic", "location": "Smyrna", "landmark": false, "creed_tags": "Apostolic Father; Martyrdom", "summary": "Bishop of Smyrna who bridged the apostolic generation and Irenaeus, opposing Marcionite dualism.", "works": "Letter to the Philippians", "disputed": "", "sources": "S1; S3"}, {"id": "justin_martyr", "name": "Justin Martyr", "born": 100, "died": 165, "century": 2, "tradition": "apostolic", "location": "Flavia Neapolis / Rome", "landmark": true, "creed_tags": "Apologist; Logos Spermatikos", "summary": "Philosopher-apologist who synthesized Greek philosophy with Christian revelation through the concept of the 'seminal Word' (Logos spermatikos).", "works": "First Apology; Second Apology; Dialogue with Trypho", "disputed": "", "sources": "S1; S2"}, {"id": "marcion", "name": "Marcion of Sinope", "born": 85, "died": 160, "century": 2, "tradition": "apostolic", "location": "Sinope / Rome", "landmark": false, "creed_tags": "Heterodox; Canon Catalyst", "summary": "Rejected the Hebrew Bible and creator Demiurge in favor of a shortened Pauline-Lukan canon, inadvertently catalyzing the orthodox New Testament canon.", "works": "Antitheses (lost; reconstructed via Tertullian)", "disputed": "Classified as a heretic by proto-orthodox Fathers, though some historians distinguish him from classic Gnostics.", "sources": "S1; S2"}, {"id": "irenaeus", "name": "Irenaeus of Lyons", "born": 130, "died": 202, "century": 2, "tradition": "apostolic", "location": "Smyrna / Lyons", "landmark": true, "creed_tags": "Recapitulation; Anti-Gnostic; Rule of Faith", "summary": "Asia Minor native who became bishop of Lyons and articulated the fourfold Gospel canon and Christ's recapitulation of humanity.", "works": "Against Heresies; Demonstration of the Apostolic Preaching", "disputed": "", "sources": "S1; S2; S3"}, {"id": "tertullian", "name": "Tertullian", "born": 155, "died": 220, "century": 3, "tradition": "apostolic", "location": "Carthage", "landmark": true, "creed_tags": "Latin Theology; Trinitas; Montanist", "summary": "North African jurist-theologian who coined Latin Trinitarian vocabulary (Trinitas, una substantia, tres personae).", "works": "Apologeticus; Against Praxeas; Prescription Against Heretics", "disputed": "Later aligned with the charismatic New Prophecy (Montanism), preventing his canonization despite foundational orthodoxy on the Trinity.", "sources": "S1; S2"}, {"id": "clement_alexandria", "name": "Clement of Alexandria", "born": 150, "died": 215, "century": 3, "tradition": "apostolic", "location": "Alexandria", "landmark": false, "creed_tags": "Alexandrian School; Christian Platonism", "summary": "Head of the Alexandrian catechetical tradition who framed Greek philosophy as a tutor leading Gentiles toward Christ.", "works": "Protrepticus; Paedagogus; Stromata", "disputed": "", "sources": "S1; S2"}, {"id": "origen", "name": "Origen of Alexandria", "born": 185, "died": 253, "century": 3, "tradition": "apostolic", "location": "Alexandria / Caesarea", "landmark": true, "creed_tags": "Allegorical Exegesis; Eternal Generation; Apokatastasis", "summary": "Prolific biblical scholar and systematician who produced the Hexapla and shaped Trinitarian and monastic spirituality.", "works": "On First Principles; Contra Celsum; Hexapla", "disputed": "Posthumously condemned in 553 (Fifth Ecumenical Council) over 'Origenist' doctrines of pre-existent souls and universal restoration; scholars dispute how much belonged to Origen himself versus Evagrius.", "sources": "S1; S2; S4"}, {"id": "cyprian", "name": "Cyprian of Carthage", "born": 210, "died": 258, "century": 3, "tradition": "apostolic", "location": "Carthage", "landmark": false, "creed_tags": "Ecclesiology; Sacraments", "summary": "Bishop of Carthage during the Decian persecution who formulated classic episcopal ecclesiology ('extra ecclesiam nulla salus').", "works": "On the Unity of the Catholic Church; On the Lapsed", "disputed": "Clashed with Pope Stephen I over rebaptizing heretics; Augustine later modified Cyprian's sacramental stance.", "sources": "S1; S2"}, {"id": "antony_great", "name": "Antony the Great", "born": 251, "died": 356, "century": 4, "tradition": "patristic", "location": "Egyptian Desert", "landmark": true, "creed_tags": "Desert Fathers; Monasticism", "summary": "Pioneer of Christian anchoritic monasticism whose biography by Athanasius ignited monastic movements across East and West.", "works": "Letters of St. Antony", "disputed": "Scholars debate how much of Athanasius's Life of Antony reflects Antony's own Coptic asceticism versus Nicene polemic.", "sources": "S1; S4"}, {"id": "arius", "name": "Arius", "born": 256, "died": 336, "century": 4, "tradition": "patristic", "location": "Alexandria", "landmark": false, "creed_tags": "Arianism; Subordinationism", "summary": "Alexandrian presbyter who taught that the Son was created out of nothing ('there was when he was not'), sparking the Nicene crisis.", "works": "Thalia (fragments); Letter to Eusebius of Nicomedia", "disputed": "Condemned at Nicaea (325); modern historians reassess his theology as rooted in radical monotheism and soteriology rather than mere rationalism.", "sources": "S1; S2"}, {"id": "athanasius", "name": "Athanasius of Alexandria", "born": 296, "died": 373, "century": 4, "tradition": "patristic", "location": "Alexandria", "landmark": true, "creed_tags": "Homoousios; Nicene; Deification", "summary": "Relentless defender of the Nicene homoousios ('same substance') against Arianism across five imperial exiles.", "works": "On the Incarnation; Orations Against the Arians; Life of Antony", "disputed": "", "sources": "S1; S2; S4"}, {"id": "basil_caesarea", "name": "Basil of Caesarea", "born": 330, "died": 379, "century": 4, "tradition": "patristic", "location": "Caesarea (Cappadocia)", "landmark": true, "creed_tags": "Cappadocian; Ousia/Hypostasis; Cenobitic Rule", "summary": "Architect of the Cappadocian Trinitarian settlement (one ousia, three hypostaseis) and founder of Eastern communal monasticism and social hospitals (Basiliad).", "works": "On the Holy Spirit; Hexaemeron; Long Rules", "disputed": "", "sources": "S1; S2; S4"}, {"id": "gregory_nazianzus", "name": "Gregory of Nazianzus", "born": 329, "died": 390, "century": 4, "tradition": "patristic", "location": "Nazianzus / Constantinople", "landmark": true, "creed_tags": "Cappadocian; The Theologian; Christology", "summary": "Master rhetorician whose Five Theological Orations secured Nicene Trinitarianism at Constantinople (381) and coined 'what is not assumed is not healed.'", "works": "Five Theological Orations; Epistles to Cledonius", "disputed": "", "sources": "S1; S2; S4"}, {"id": "gregory_nyssa", "name": "Gregory of Nyssa", "born": 335, "died": 395, "century": 4, "tradition": "patristic", "location": "Nyssa (Cappadocia)", "landmark": true, "creed_tags": "Cappadocian; Apophatic; Epektasis; Abolitionist", "summary": "Philosophical Cappadocian who pioneered apophatic mysticism, perpetual ascent into God (epektasis), and the patristic condemnation of chattel slavery.", "works": "Life of Moses; Great Catechism; Homilies on Ecclesiastes", "disputed": "His leanings toward universal restoration (apokatastasis) remain debated among Eastern Orthodox interpreters.", "sources": "S1; S2; S4"}, {"id": "ambrose", "name": "Ambrose of Milan", "born": 340, "died": 397, "century": 4, "tradition": "patristic", "location": "Milan", "landmark": false, "creed_tags": "Latin Doctor; Church-State; Hymnody", "summary": "Roman governor turned bishop of Milan who mentored Augustine, introduced Greek theology to the West, and compelled Emperor Theodosius to do penance.", "works": "On the Duties of the Clergy; On the Mysteries; Hexameron", "disputed": "", "sources": "S1; S2"}, {"id": "john_chrysostom", "name": "John Chrysostom", "born": 347, "died": 407, "century": 4, "tradition": "patristic", "location": "Antioch / Constantinople", "landmark": true, "creed_tags": "Antiochene Exegesis; Social Justice; Liturgy", "summary": "'Golden-Mouthed' preacher of Antioch and Constantinople famous for literal-historical exegesis and fiery critiques of wealth inequality.", "works": "Homilies on Matthew; On the Priesthood; On Wealth and Poverty", "disputed": "His harsh rhetorical polemics Against the Judaizers (Adversus Judaeos) remain a deeply painful historical legacy.", "sources": "S1; S4"}, {"id": "jerome", "name": "Jerome of Stridon", "born": 347, "died": 420, "century": 5, "tradition": "patristic", "location": "Rome / Bethlehem", "landmark": false, "creed_tags": "Vulgate; Hebraica Veritas", "summary": "Biblical linguist who translated the Scriptures directly from Hebrew and Greek into the Latin Vulgate.", "works": "Biblia Vulgata; Commentary on Isaiah; Illustrious Men", "disputed": "Disagreed sharply with Augustine over using the Hebrew text instead of the Greek Septuagint.", "sources": "S1; S2"}, {"id": "pelagius", "name": "Pelagius", "born": 354, "died": 418, "century": 5, "tradition": "patristic", "location": "Britain / Rome / Palestine", "landmark": false, "creed_tags": "Free Will; Moral Responsibility", "summary": "British ascetic who insisted human free will remains capable of choosing the good without inherited guilt, triggering the grace controversy.", "works": "Expositions of Thirteen Epistles of Paul; Letter to Demetrias", "disputed": "Condemned at Carthage (418) and Ephesus (431); modern scholars note he affirmed divine grace as creation and law, distinguishing him from caricatures of 'Pelagianism.'", "sources": "S1; S2"}, {"id": "augustine", "name": "Augustine of Hippo", "born": 354, "died": 430, "century": 5, "tradition": "patristic", "location": "Thagaste / Milan / Hippo", "landmark": true, "creed_tags": "Original Sin; Grace; Two Cities; Latin Doctor", "summary": "Towering North African bishop whose doctrines of grace, interiority, the Trinity, and political theology shaped both Catholic and Protestant Christianity.", "works": "Confessions; City of God; On the Trinity; On Grace and Free Will", "disputed": "Eastern Orthodox theologians often critique his doctrine of inherited guilt (original sin) and double procession (filioque).", "sources": "S1; S2; S3"}, {"id": "cyril_alexandria", "name": "Cyril of Alexandria", "born": 376, "died": 444, "century": 5, "tradition": "patristic", "location": "Alexandria", "landmark": true, "creed_tags": "Hypostatic Union; Theotokos", "summary": "Patriarch of Alexandria who led the Council of Ephesus (431), defending Mary as Theotokos and the single incarnate subject of Christ.", "works": "On the Unity of Christ; Twelve Anathemas; Commentary on John", "disputed": "Venerated by both Chalcedonian and Oriental Orthodox churches, though his political clashes in Alexandria remain controversial.", "sources": "S1; S2; S4"}, {"id": "nestorius", "name": "Nestorius", "born": 386, "died": 451, "century": 5, "tradition": "patristic", "location": "Antioch / Constantinople / Egypt", "landmark": false, "creed_tags": "Antiochene Christology; Christotokos", "summary": "Archbishop of Constantinople deposed at Ephesus (431) for resisting the title Theotokos out of concern to preserve Christ's full humanity.", "works": "Bazaar of Heracleides", "disputed": "Discovery of his Bazaar of Heracleides led many modern historians to argue he was not actually a 'Nestorian' teaching two separate sons.", "sources": "S1; S2; S5"}, {"id": "leo_great", "name": "Leo the Great", "born": 400, "died": 461, "century": 5, "tradition": "patristic", "location": "Rome", "landmark": false, "creed_tags": "Chalcedon; Two Natures; Petrine Primacy", "summary": "Pope whose Tome to Flavian anchored the Chalcedonian Definition of Christ in two natures without confusion or division.", "works": "Tome of Leo; Sermons", "disputed": "Oriental Orthodox churches rejected the Tome as overly divisive of Christ's unity.", "sources": "S1; S2"}, {"id": "benedict_nursia", "name": "Benedict of Nursia", "born": 480, "died": 547, "century": 6, "tradition": "patristic", "location": "Subiaco / Monte Cassino", "landmark": true, "creed_tags": "Ora et Labora; Western Monasticism", "summary": "Author of the balanced Rule of St. Benedict, which structured Western monastic life, manuscript preservation, and education for centuries.", "works": "Rule of St. Benedict", "disputed": "", "sources": "S1; S3"}, {"id": "boethius", "name": "Boethius", "born": 480, "died": 524, "century": 6, "tradition": "patristic", "location": "Rome / Pavia", "landmark": false, "creed_tags": "Christian Neoplatonism; Logic", "summary": "Roman senator executed by Theodoric whose Aristotle translations and definition of 'person' formed the bridge to medieval scholasticism.", "works": "Consolation of Philosophy; Theological Tractates", "disputed": "Because Consolation omits explicit mention of Christ, older scholars questioned his Christianity, though his authentic Theological Tractates confirm it.", "sources": "S1; S2"}, {"id": "gregory_great", "name": "Gregory the Great", "born": 540, "died": 604, "century": 6, "tradition": "patristic", "location": "Rome", "landmark": true, "creed_tags": "Pastoral Care; Medieval Papacy; Mission", "summary": "Monk-pope who dispatched the mission to Anglo-Saxon England, codified pastoral theology, and shaped medieval Latin spirituality.", "works": "Pastoral Care; Moralia in Job; Dialogues", "disputed": "", "sources": "S1; S3"}, {"id": "ephrem_syrian", "name": "Ephrem the Syrian", "born": 306, "died": 373, "century": 4, "tradition": "oriental", "location": "Nisibis / Edessa", "landmark": true, "creed_tags": "Syriac Poetry; Symbolic Theology", "summary": "Harp of the Holy Spirit who expressed Nicene theology through luminous Syriac liturgical poetry and women's choirs rather than Greek syllogisms.", "works": "Hymns on Paradise; Hymns on Faith; Commentary on the Diatessaron", "disputed": "", "sources": "S1; S5"}, {"id": "shenoute", "name": "Shenoute of Atripe", "born": 348, "died": 465, "century": 5, "tradition": "oriental", "location": "White Monastery (Upper Egypt)", "landmark": false, "creed_tags": "Coptic Literature; Cenobitic Monasticism", "summary": "Abbot of Egypt's White Monastery and towering master of Sahidic Coptic prose who attended Ephesus alongside Cyril.", "works": "Canons; Discourses", "disputed": "", "sources": "S1; S5"}, {"id": "severus_antioch", "name": "Severus of Antioch", "born": 465, "died": 538, "century": 6, "tradition": "oriental", "location": "Antioch / Egypt", "landmark": true, "creed_tags": "Miaphysite; Syriac Orthodox", "summary": "Premier theologian of the non-Chalcedonian (Oriental Orthodox) communion, articulating Cyril's 'one incarnate nature' with philosophical rigor.", "works": "Philalethes; Against Impious Grammarian; Cathedral Homilies", "disputed": "Condemned as 'Monophysite' by Chalcedonians, though modern ecumenical dialogues affirm his Christology preserved Christ's full humanity and divinity.", "sources": "S1; S5"}, {"id": "isaac_nineveh", "name": "Isaac of Nineveh", "born": 613, "died": 700, "century": 7, "tradition": "oriental", "location": "Beth Qatraye / Nineveh", "landmark": true, "creed_tags": "Church of the East; Ascetic Mysticism; Mercy", "summary": "East Syriac hermit-bishop from Qatar whose writings on boundless divine mercy transcended denominational borders into Eastern Orthodox monasteries.", "works": "Ascetical Homilies (First & Second Parts)", "disputed": "A bishop of the Church of the East venerated as a saint across Eastern Orthodoxy; his Second Part (rediscovered 1983) contains explicit universalist hope.", "sources": "S4; S5"}, {"id": "gregory_narek", "name": "Gregory of Narek", "born": 951, "died": 1003, "century": 10, "tradition": "oriental", "location": "Narekavank (Armenia)", "landmark": false, "creed_tags": "Armenian Mysticism; Doctor of the Church", "summary": "Armenian poet-monk whose Book of Lamentations stands as a pinnacle of penitential mystical literature across Christian traditions.", "works": "Book of Lamentations (Narek)", "disputed": "", "sources": "S1; S5"}, {"id": "bar_hebraeus", "name": "Bar Hebraeus", "born": 1226, "died": 1286, "century": 13, "tradition": "oriental", "location": "Malatya / Maragheh", "landmark": false, "creed_tags": "Syriac Renaissance; Polymath", "summary": "Maphrian of the Syriac Orthodox Church and encyclopedic scholar who bridged Syriac theology, Aristotelian science, and Islamic philosophy (Al-Ghazali, Ibn Sina).", "works": "Ethicon; Cream of Wisdom; Chronicon", "disputed": "", "sources": "S1; S5"}, {"id": "zara_yaqob", "name": "Zara Yaqob", "born": 1399, "died": 1468, "century": 15, "tradition": "oriental", "location": "Debre Berhan (Ethiopia)", "landmark": false, "creed_tags": "Ethiopian Tewahedo; Ge'ez Theology", "summary": "Scholar-emperor of Ethiopia who authored major Ge'ez theological treatises, reformed monasticism, and standardized Ethiopian Orthodox liturgy.", "works": "Mashafa Berhan (Book of Light); Mashafa Milad", "disputed": "Not to be confused with the 17th-century Ethiopian rationalist philosopher Zera Yacob.", "sources": "S1; S3"}, {"id": "pseudo_dionysius", "name": "Pseudo-Dionysius the Areopagite", "born": 465, "died": 528, "century": 6, "tradition": "orthodox", "location": "Syria", "landmark": true, "creed_tags": "Apophatic Theology; Mystical Hierarchy", "summary": "Anonymous Syrian Christian Neoplatonist whose corpus shaped both Byzantine mysticism and Western scholasticism (including Aquinas).", "works": "The Divine Names; The Mystical Theology; Celestial Hierarchy", "disputed": "Long attributed to Paul's Athenian convert in Acts 17 until Lorenzo Valla and modern philology dated the corpus to ca. 500 CE.", "sources": "S1; S4"}, {"id": "maximus_confessor", "name": "Maximus the Confessor", "born": 580, "died": 662, "century": 7, "tradition": "orthodox", "location": "Constantinople / Carthage / Lazica", "landmark": true, "creed_tags": "Dyothelitism; Cosmic Liturgy; Theosis", "summary": "Byzantine monk tortured for defending Christ's full human will against imperial Monothelitism; architect of cosmic deification.", "works": "Ambigua; Mystagogy; Questions to Thalassius", "disputed": "", "sources": "S1; S4"}, {"id": "john_damascus", "name": "John of Damascus", "born": 675, "died": 749, "century": 8, "tradition": "orthodox", "location": "Damascus / Mar Saba", "landmark": true, "creed_tags": "Iconophile; Byzantine Synthesis; Early Islam Dialogue", "summary": "Umayyad civil servant turned Palestinian monk who defended holy icons during Iconoclasm and wrote the classic summary of Eastern patristics.", "works": "Fount of Knowledge (Exact Exposition); Three Treatises on Divine Images", "disputed": "", "sources": "S1; S4"}, {"id": "photios", "name": "Photios I of Constantinople", "born": 810, "died": 893, "century": 9, "tradition": "orthodox", "location": "Constantinople", "landmark": false, "creed_tags": "Anti-Filioque; Byzantine Humanism", "summary": "Patriarch and classical scholar who formulated the decisive Eastern theological critique of the Western filioque addition to the Nicene Creed.", "works": "Mystagogy of the Holy Spirit; Bibliotheca", "disputed": "Long vilified in Western historiography over the Photian Schism; modern historians view his tenure as far more nuanced.", "sources": "S1; S4"}, {"id": "symeon_new_theologian", "name": "Symeon the New Theologian", "born": 949, "died": 1022, "century": 10, "tradition": "orthodox", "location": "Constantinople", "landmark": false, "creed_tags": "Experiential Mysticism; Uncreated Light", "summary": "Byzantine mystic who insisted that conscious, experiential encounter with the Holy Spirit is normative for every Christian.", "works": "Hymns of Divine Eros; Ethical Discourses", "disputed": "", "sources": "S1; S4"}, {"id": "gregory_palamas", "name": "Gregory Palamas", "born": 1296, "died": 1359, "century": 14, "tradition": "orthodox", "location": "Mount Athos / Thessalonica", "landmark": true, "creed_tags": "Hesychasm; Essence-Energies Distinction", "summary": "Athonite monk and archbishop who defended hesychast prayer through the distinction between God's unknowable essence and participable uncreated energies.", "works": "Triads in Defense of the Holy Hesychasts; One Hundred and Fifty Chapters", "disputed": "Opposed by Barlaam of Calabria and long critiqued by Western Neo-Thomists as compromising divine simplicity.", "sources": "S1; S4"}, {"id": "solovyov", "name": "Vladimir Solovyov", "born": 1853, "died": 1900, "century": 19, "tradition": "orthodox", "location": "Moscow / St. Petersburg", "landmark": false, "creed_tags": "Sophiology; Russian Religious Philosophy; Ecumenism", "summary": "Founder of modern Russian religious philosophy who envisioned 'Godmanhood' (Bogochelovechestvo), Sophia, and East-West church reunion.", "works": "Lectures on Divine Humanity; Justification of the Good", "disputed": "His sophiological speculation and eventual communion with Catholicism made him controversial in official Russian Orthodoxy.", "sources": "S1; S4"}, {"id": "bulgakov", "name": "Sergius Bulgakov", "born": 1871, "died": 1944, "century": 20, "tradition": "orthodox", "location": "Moscow / Paris", "landmark": false, "creed_tags": "Sophiology; Paris School; Economics & Theology", "summary": "Former Marxist economist turned Orthodox priest who built a monumental systematic theology around Divine Wisdom (Sophia) at St. Sergius in Paris.", "works": "The Lamb of God; Philosophy of Economy; The Bride of the Lamb", "disputed": "His Sophiology was formally censured by the Moscow Patriarchate and ROCOR in 1935, though not by his own Paris jurisdiction.", "sources": "S1; S4"}, {"id": "florovsky", "name": "Georges Florovsky", "born": 1893, "died": 1979, "century": 20, "tradition": "orthodox", "location": "Odessa / Paris / New York / Princeton", "landmark": true, "creed_tags": "Neo-Patristic Synthesis; Ecumenism", "summary": "Architect of the 20th-century 'Neo-Patristic Synthesis,' urging Orthodoxy to shed Western scholastic 'pseudomorphosis' and return to the Greek Fathers.", "works": "Ways of Russian Theology; Bible, Church, Tradition", "disputed": "", "sources": "S1; S4"}, {"id": "lossky", "name": "Vladimir Lossky", "born": 1903, "died": 1958, "century": 20, "tradition": "orthodox", "location": "St. Petersburg / Paris", "landmark": true, "creed_tags": "Apophaticism; Palamite Revival; Personhood", "summary": "Exiled Russian lay theologian whose work introduced Western audiences to apophatic theology, Palamism, and the personalist Trinity.", "works": "The Mystical Theology of the Eastern Church", "disputed": "Criticized by some contemporary scholars for overstating the binary contrast between 'Eastern' and 'Western' Trinitarianism.", "sources": "S1; S4"}, {"id": "zizioulas", "name": "John Zizioulas", "born": 1931, "died": 2023, "century": 20, "tradition": "orthodox", "location": "Thessalonica / Glasgow / Pergamon", "landmark": true, "creed_tags": "Relational Ontology; Eucharistic Ecclesiology", "summary": "Metropolitan of Pergamon who transformed contemporary ecumenism with relational ontology ('being as communion') and Eucharistic ecclesiology.", "works": "Being as Communion; Communion and Otherness", "disputed": "Patristic scholars debate whether the Cappadocian Fathers actually held the 'relational ontology' Zizioulas attributes to them.", "sources": "S1; S4"}, {"id": "anselm", "name": "Anselm of Canterbury", "born": 1033, "died": 1109, "century": 11, "tradition": "scholastic", "location": "Bec / Canterbury", "landmark": true, "creed_tags": "Fides Quaerens Intellectum; Ontological Argument; Satisfaction Atonement", "summary": "Benedictine abbot and archbishop who pioneered scholastic 'faith seeking understanding,' the ontological argument, and satisfaction atonement.", "works": "Proslogion; Cur Deus Homo; Monologion", "disputed": "Both Aquinas and Kant rejected his ontological argument; modern theologians also debate his satisfaction model of atonement.", "sources": "S1; S2"}, {"id": "abelard", "name": "Peter Abelard", "born": 1079, "died": 1142, "century": 12, "tradition": "scholastic", "location": "Paris", "landmark": false, "creed_tags": "Dialectics; Moral Exemplar Atonement; Nominalism", "summary": "Brilliant Parisian dialectician whose Sic et Non juxtaposed conflicting patristic texts to train critical scholastic inquiry.", "works": "Sic et Non; Ethics; Historia Calamitatum", "disputed": "Condemned at the Council of Sens (1141) under pressure from Bernard of Clairvaux over Trinitarian analogies.", "sources": "S1; S2"}, {"id": "bernard_clairvaux", "name": "Bernard of Clairvaux", "born": 1090, "died": 1153, "century": 12, "tradition": "scholastic", "location": "Clairvaux (France)", "landmark": true, "creed_tags": "Cistercian; Bridal Mysticism; Monastic Theology", "summary": "Cistercian reformer and contemplative master whose affective devotion to Christ's humanity reshaped Western spirituality—and who preached the Second Crusade.", "works": "Sermons on the Song of Songs; On Loving God", "disputed": "", "sources": "S1; S2; S3"}, {"id": "hildegard", "name": "Hildegard of Bingen", "born": 1098, "died": 1179, "century": 12, "tradition": "scholastic", "location": "Rupertsberg (Rhineland)", "landmark": true, "creed_tags": "Visionary; Viriditas; Doctor of the Church", "summary": "Benedictine abbess, composer, naturalist, and visionary theologian who celebrated cosmic 'greening power' (viriditas) and preached across Germany.", "works": "Scivias; Book of Divine Works; Symphonia", "disputed": "", "sources": "S1; S3"}, {"id": "peter_lombard", "name": "Peter Lombard", "born": 1096, "died": 1160, "century": 12, "tradition": "scholastic", "location": "Paris", "landmark": false, "creed_tags": "Sentences; Seven Sacraments", "summary": "Parisian master whose Four Books of Sentences served as the standard theological textbook of European universities for four centuries.", "works": "Four Books of Sentences", "disputed": "", "sources": "S1; S2"}, {"id": "francis_assisi", "name": "Francis of Assisi", "born": 1181, "died": 1226, "century": 13, "tradition": "scholastic", "location": "Assisi", "landmark": true, "creed_tags": "Mendicant Poverty; Creation Spirituality", "summary": "Founder of the Franciscan order who radicalized apostolic poverty, ecological kinship, and peaceful encounter during the Fifth Crusade.", "works": "Canticle of the Sun; Earlier and Later Rules", "disputed": "Later Franciscans fractured bitterly into 'Spiritual' and 'Conventual' factions over how strictly to interpret his rule of absolute poverty.", "sources": "S1; S3"}, {"id": "albertus_magnus", "name": "Albertus Magnus", "born": 1200, "died": 1280, "century": 13, "tradition": "scholastic", "location": "Cologne / Paris", "landmark": false, "creed_tags": "Dominican; Aristotelian Natural Philosophy", "summary": "Dominican polymath and mentor to Aquinas who integrated newly translated Aristotelian and Islamicate science (Ibn Sina, Ibn Rushd) into Christian universities.", "works": "Commentaries on Aristotle; Summa Theologiae", "disputed": "", "sources": "S1; S2"}, {"id": "bonaventure", "name": "Bonaventure", "born": 1221, "died": 1274, "century": 13, "tradition": "scholastic", "location": "Paris / Bagnoregio", "landmark": true, "creed_tags": "Franciscan; Augustinian Illumination; Mystical Ascent", "summary": "Seraphic Doctor who synthesized Franciscan affective devotion with Augustinian Neoplatonism as an alternative to radical Aristotelianism.", "works": "The Journey of the Mind to God; Breviloquium", "disputed": "", "sources": "S1; S2"}, {"id": "aquinas", "name": "Thomas Aquinas", "born": 1225, "died": 1274, "century": 13, "tradition": "scholastic", "location": "Naples / Paris / Orvieto", "landmark": true, "creed_tags": "Thomism; Natural Law; Grace Perfects Nature", "summary": "Dominican master who harmonized Christian revelation with Aristotelian metaphysics, natural law, and sacramental theology in the Summa Theologiae.", "works": "Summa Theologiae; Summa contra Gentiles", "disputed": "Several of his Aristotelian theses were briefly targeted in the Paris Condemnations of 1277 before his canonization in 1323.", "sources": "S1; S2; S3"}, {"id": "duns_scotus", "name": "John Duns Scotus", "born": 1266, "died": 1308, "century": 13, "tradition": "scholastic", "location": "Oxford / Paris / Cologne", "landmark": true, "creed_tags": "Scotism; Univocity of Being; Voluntarism; Haecceitas", "summary": "Subtle Doctor of the Franciscan school who championed the univocity of being, primacy of divine love/will, and the Immaculate Conception.", "works": "Ordinatio (Opus Oxoniense); Treatise on God as First Principle", "disputed": "Radical Orthodoxy theologians controversially blame Scotus's univocity of being for paving the intellectual road to modern secularism.", "sources": "S1; S2"}, {"id": "eckhart", "name": "Meister Eckhart", "born": 1260, "died": 1328, "century": 14, "tradition": "scholastic", "location": "Erfurt / Paris / Cologne", "landmark": true, "creed_tags": "Rhineland Mysticism; Detachment; Ground of the Soul", "summary": "Dominican master and vernacular preacher who spoke daringly of detachment (Gelassenheit) and the birth of the Word in the ground of the soul.", "works": "German Sermons; Parisian Questions; Book of Divine Consolation", "disputed": "28 propositions from his writings were condemned as heretical or rash by Pope John XXII in 1329 (In agro dominico).", "sources": "S1; S2"}, {"id": "ockham", "name": "William of Ockham", "born": 1285, "died": 1347, "century": 14, "tradition": "scholastic", "location": "Oxford / Avignon / Munich", "landmark": true, "creed_tags": "Nominalism; Via Moderna; Political Secularism", "summary": "Franciscan logician whose nominalism rejected real universals, emphasized God's absolute power, and defended limits on papal temporal authority.", "works": "Summa Logicae; Quodlibetal Questions; Dialogus", "disputed": "Debated whether his nominalism catalyzed Reformation theology (Luther called him 'my dear master') or undermined scholastic synthesis.", "sources": "S1; S2"}, {"id": "julian_norwich", "name": "Julian of Norwich", "born": 1342, "died": 1416, "century": 14, "tradition": "scholastic", "location": "Norwich (England)", "landmark": true, "creed_tags": "Anchoress; Motherhood of Christ; Divine Love", "summary": "English anchoress and first known woman to write a book in English, weaving visionary theology of Christ as Mother and cosmic hope ('all shall be well').", "works": "Revelations of Divine Love (Short & Long Texts)", "disputed": "", "sources": "S1; S3"}, {"id": "catherine_siena", "name": "Catherine of Siena", "born": 1347, "died": 1380, "century": 14, "tradition": "scholastic", "location": "Siena / Avignon / Rome", "landmark": false, "creed_tags": "Dominican Tertiary; Church Reform; Doctor of the Church", "summary": "Lay mystic and political diplomat who urged Pope Gregory XI to return the papacy from Avignon to Rome and wrote deeply on self-knowledge in God.", "works": "The Dialogue of Divine Providence; Letters", "disputed": "", "sources": "S1; S3"}, {"id": "erasmus", "name": "Desiderius Erasmus", "born": 1466, "died": 1536, "century": 16, "tradition": "scholastic", "location": "Rotterdam / Basel", "landmark": true, "creed_tags": "Christian Humanism; Ad Fontes; Free Will", "summary": "Prince of Christian Humanists whose critical Greek New Testament enabled Reformation Bible translations even as he defended free will and Catholic unity.", "works": "Novum Instrumentum; In Praise of Folly; On the Freedom of the Will", "disputed": "Attacked from both sides—by Luther as overly Pelagian and by Counter-Reformation censors who placed his books on the Index.", "sources": "S1; S2; S3"}, {"id": "las_casas", "name": "Bartolomé de las Casas", "born": 1484, "died": 1566, "century": 16, "tradition": "scholastic", "location": "Seville / Chiapas / Valladolid", "landmark": true, "creed_tags": "Natural Rights; Anti-Colonial Theology; Dominican", "summary": "Former encomendero turned Dominican bishop who deployed Thomistic natural law at Valladolid (1550) to defend Indigenous sovereignty and human dignity.", "works": "A Short Account of the Destruction of the Indies; In Defense of the Indians", "disputed": "Regretted his own early suggestion of importing African laborers before later condemning African slavery as equally unjust.", "sources": "S3; S6"}, {"id": "ignatius_loyola", "name": "Ignatius of Loyola", "born": 1491, "died": 1556, "century": 16, "tradition": "scholastic", "location": "Loyola / Paris / Rome", "landmark": false, "creed_tags": "Jesuits; Discernment; Counter-Reformation", "summary": "Founder of the Society of Jesus whose Spiritual Exercises reshaped Catholic contemplation in action, global missions, and higher education.", "works": "Spiritual Exercises; Constitutions of the Society of Jesus", "disputed": "", "sources": "S1; S3"}, {"id": "teresa_avila", "name": "Teresa of Ávila", "born": 1515, "died": 1582, "century": 16, "tradition": "scholastic", "location": "Ávila (Spain)", "landmark": true, "creed_tags": "Carmelite Reform; Interior Castle; Doctor of the Church", "summary": "Spanish Carmelite reformer of converso heritage who mapped the stages of contemplative prayer with psychological precision despite Inquisition scrutiny.", "works": "The Interior Castle; The Way of Perfection; Autobiography", "disputed": "", "sources": "S1; S3"}, {"id": "john_cross", "name": "John of the Cross", "born": 1542, "died": 1591, "century": 16, "tradition": "scholastic", "location": "Fontiveros / Toledo / Úbeda", "landmark": false, "creed_tags": "Carmelite; Dark Night of the Soul; Apophatic", "summary": "Poet-mystic and co-reformer with Teresa of Ávila who articulated spiritual purification through the metaphor of the Dark Night of the Soul.", "works": "Dark Night of the Soul; Ascent of Mount Carmel; Spiritual Canticle", "disputed": "", "sources": "S1; S3"}, {"id": "wycliffe", "name": "John Wycliffe", "born": 1330, "died": 1384, "century": 14, "tradition": "reformation", "location": "Oxford", "landmark": false, "creed_tags": "Proto-Reformer; Vernacular Scripture; Lollards", "summary": "Oxford philosopher-theologian who championed vernacular Bible translation, attacked clerical wealth, and questioned transubstantiation.", "works": "On the Truth of Holy Scripture; On Civil Dominion", "disputed": "Declared a heretic posthumously at the Council of Constance (1415).", "sources": "S1; S2"}, {"id": "jan_hus", "name": "Jan Hus", "born": 1372, "died": 1415, "century": 15, "tradition": "reformation", "location": "Prague / Constance", "landmark": false, "creed_tags": "Bohemian Reform; Utraquism", "summary": "Czech reformer influenced by Wycliffe who demanded preaching in the vernacular and communion in both kinds; burned at the Council of Constance.", "works": "De Ecclesia", "disputed": "", "sources": "S1; S3"}, {"id": "luther", "name": "Martin Luther", "born": 1483, "died": 1546, "century": 16, "tradition": "reformation", "location": "Wittenberg", "landmark": true, "creed_tags": "Sola Fide; Sola Scriptura; Theology of the Cross", "summary": "Augustinian friar whose protest against indulgences and rediscovery of justification by faith ignited the Protestant Reformation.", "works": "95 Theses; On the Freedom of a Christian; Bondage of the Will; Large Catechism", "disputed": "His virulent late anti-Jewish treatises (On the Jews and Their Lies, 1543) have been formally repudiated by modern Lutheran churches.", "sources": "S1; S2; S3"}, {"id": "zwingli", "name": "Huldrych Zwingli", "born": 1484, "died": 1531, "century": 16, "tradition": "reformation", "location": "Zurich", "landmark": false, "creed_tags": "Swiss Reformation; Memorial Eucharist", "summary": "Humanist leader of the Zurich Reformation who broke with Luther at Marburg (1529) by interpreting the Lord's Supper as a spiritual memorial.", "works": "Sixty-Seven Articles; Commentary on True and False Religion", "disputed": "", "sources": "S1; S2"}, {"id": "melanchthon", "name": "Philipp Melanchthon", "born": 1497, "died": 1560, "century": 16, "tradition": "reformation", "location": "Wittenberg", "landmark": false, "creed_tags": "Augsburg Confession; Lutheran Humanism", "summary": "Luther's humanist collaborator who authored the Augsburg Confession and the first Protestant systematic theology (Loci Communes).", "works": "Augsburg Confession; Loci Communes", "disputed": "Later Gnesio-Lutherans accused him of 'synergism' and excessive compromise with Reformed views on the Eucharist.", "sources": "S1; S2"}, {"id": "menno_simons", "name": "Menno Simons", "born": 1496, "died": 1561, "century": 16, "tradition": "reformation", "location": "Friesland (Netherlands)", "landmark": true, "creed_tags": "Anabaptist; Pacifism; Believer's Baptism", "summary": "Former Dutch priest who consolidated peaceful Anabaptism after the Münster catastrophe, championing nonviolence and separation of church and state.", "works": "Foundation of Christian Doctrine", "disputed": "", "sources": "S1; S3"}, {"id": "calvin", "name": "John Calvin", "born": 1509, "died": 1564, "century": 16, "tradition": "reformation", "location": "Noyon / Strasbourg / Geneva", "landmark": true, "creed_tags": "Reformed; Sovereignty of God; Spiritual Presence", "summary": "French jurist-reformer in Geneva whose Institutes of the Christian Religion systematized Reformed theology, covenantal ethics, and presbyterian governance.", "works": "Institutes of the Christian Religion; Biblical Commentaries", "disputed": "His role in the execution of anti-Trinitarian Michael Servetus (1553) remains a flashpoint in assessments of Reformation tolerance.", "sources": "S1; S2; S3"}, {"id": "hooker", "name": "Richard Hooker", "born": 1554, "died": 1600, "century": 16, "tradition": "reformation", "location": "Oxford / London / Bishopsbourne", "landmark": false, "creed_tags": "Anglican Via Media; Scripture-Tradition-Reason", "summary": "Elizabethan theologian who defined classical Anglican polity by harmonizing Scripture, historic tradition, and natural reason.", "works": "Of the Laws of Ecclesiastical Polity", "disputed": "", "sources": "S1; S2"}, {"id": "arminius", "name": "Jacobus Arminius", "born": 1560, "died": 1609, "century": 17, "tradition": "reformation", "location": "Leiden (Netherlands)", "landmark": false, "creed_tags": "Arminianism; Prevenient Grace; Conditional Election", "summary": "Dutch Reformed professor who challenged strict Calvinist predestination by arguing grace is resistible and atonement universal.", "works": "Declaration of Sentiments", "disputed": "His Remonstrant followers were condemned by the Reformed Synod of Dort (1618-1619).", "sources": "S1; S2"}, {"id": "spener", "name": "Philipp Jakob Spener", "born": 1635, "died": 1705, "century": 17, "tradition": "reformation", "location": "Frankfurt / Berlin", "landmark": false, "creed_tags": "Pietism; Small Groups; Heart Religion", "summary": "Father of German Pietism who countered rigid Lutheran scholastic orthodoxy with lay Bible study groups (collegia pietatis) and lived devotion.", "works": "Pia Desideria", "disputed": "", "sources": "S1; S3"}, {"id": "edwards", "name": "Jonathan Edwards", "born": 1703, "died": 1758, "century": 18, "tradition": "reformation", "location": "Northampton / Stockbridge / Princeton", "landmark": true, "creed_tags": "Great Awakening; Religious Affections; Reformed Philosophy", "summary": "Colonial American philosopher-revivalist who united Locke, Newton, and Reformed piety around divine beauty and 'holy affections.'", "works": "Religious Affections; Freedom of the Will; The Nature of True Virtue", "disputed": "Owned enslaved people while simultaneously defending Native American rights at Stockbridge—a stark tension studied by historians.", "sources": "S1; S3"}, {"id": "wesley", "name": "John Wesley", "born": 1703, "died": 1791, "century": 18, "tradition": "reformation", "location": "Oxford / London / Bristol", "landmark": true, "creed_tags": "Methodism; Christian Perfection; Social Holiness; Abolitionist", "summary": "Anglican evangelist and founder of Methodism who combined Arminian prevenient grace, field preaching, sanctification, and staunch anti-slavery advocacy.", "works": "Standard Sermons; A Plain Account of Christian Perfection; Thoughts Upon Slavery", "disputed": "Clashed publicly with Calvinist revivalist George Whitefield over predestination.", "sources": "S1; S3"}, {"id": "newman", "name": "John Henry Newman", "born": 1801, "died": 1890, "century": 19, "tradition": "modern_catholic", "location": "Oxford / Birmingham", "landmark": true, "creed_tags": "Development of Doctrine; Oxford Movement; Conscience", "summary": "Anglican Tractarian turned Catholic cardinal whose theory of the organic development of doctrine and primacy of conscience anticipated Vatican II.", "works": "Essay on the Development of Christian Doctrine; Apologia Pro Vita Sua; Grammar of Assent", "disputed": "", "sources": "S1; S2; S3"}, {"id": "de_lubac", "name": "Henri de Lubac", "born": 1896, "died": 1991, "century": 20, "tradition": "modern_catholic", "location": "Lyon / Paris", "landmark": false, "creed_tags": "Nouvelle Théologie; Ressourcement; Vatican II", "summary": "Jesuit patristic scholar who overturned neo-scholastic 'pure nature' dualism and helped shape the theology of Vatican II.", "works": "Catholicism; Surnaturel; Corpus Mysticum", "disputed": "Temporarily silenced from teaching in 1950 following Pius XII's encyclical Humani Generis before being rehabilitated as a Vatican II peritus.", "sources": "S1; S2"}, {"id": "rahner", "name": "Karl Rahner", "born": 1904, "died": 1984, "century": 20, "tradition": "modern_catholic", "location": "Innsbruck / Munich / Münster", "landmark": true, "creed_tags": "Transcendental Thomism; Anonymous Christian; Vatican II", "summary": "Jesuit theologian who brought Aquinas into dialogue with Heidegger and Kant, proposing that God's self-communication is universally offered in grace.", "works": "Foundations of Christian Faith; Theological Investigations; The Trinity", "disputed": "His concept of the 'Anonymous Christian' drew fire from both traditional Catholics (too inclusive) and pluralists (too paternalistic).", "sources": "S1; S2"}, {"id": "balthasar", "name": "Hans Urs von Balthasar", "born": 1905, "died": 1988, "century": 20, "tradition": "modern_catholic", "location": "Basel", "landmark": true, "creed_tags": "Theological Aesthetics; Theo-Drama; Communio", "summary": "Swiss Catholic polymath who rebuilt systematic theology around Beauty, Goodness, and Truth, and controversially argued Christians may 'dare to hope' all are saved.", "works": "The Glory of the Lord; Theo-Drama; Dare We Hope That All Men Be Saved?", "disputed": "Critiqued Rahner's transcendental turn; conservative critics in turn questioned Balthasar's Holy Saturday theology of Christ's descent.", "sources": "S1; S2"}, {"id": "ratzinger", "name": "Joseph Ratzinger (Benedict XVI)", "born": 1927, "died": 2022, "century": 20, "tradition": "modern_catholic", "location": "Tübingen / Regensburg / Rome", "landmark": true, "creed_tags": "Augustinian Ressourcement; Communio; Vatican II", "summary": "Former Vatican II peritus, prefect of the CDF, and Pope Benedict XVI who fused Bonaventurian-Augustinian theology with critiques of moral relativism.", "works": "Introduction to Christianity; Jesus of Nazareth; Deus Caritas Est", "disputed": "Moved from reformist conciliar advisor in the 1960s to cautious critic of liberation theology and post-conciliar 'hermeneutics of rupture.'", "sources": "S1; S3"}, {"id": "gutierrez", "name": "Gustavo Gutiérrez", "born": 1928, "died": 2024, "century": 20, "tradition": "modern_catholic", "location": "Lima (Peru) / Notre Dame", "landmark": true, "creed_tags": "Liberation Theology; Preferential Option for the Poor", "summary": "Peruvian Dominican priest who founded Latin American Liberation Theology, reframing theology as critical reflection on praxis alongside the oppressed.", "works": "A Theology of Liberation; On Job; We Drink from Our Own Wells", "disputed": "Investigated by the Vatican's CDF in the 1980s over his use of Marxist social analysis, though never formally condemned.", "sources": "S3; S6"}, {"id": "johnson_elizabeth", "name": "Elizabeth Johnson", "born": 1941, "died": null, "century": 21, "tradition": "modern_catholic", "location": "New York (Fordham)", "landmark": false, "creed_tags": "Catholic Feminist Theology; Sophia Christology; Eco-Theology", "summary": "American Catholic theologian integrating Aquinas, feminist critique, and ecological solidarity in Trinitarian and Christological language.", "works": "She Who Is; Quest for the Living God; Ask the Beasts", "disputed": "Quest for the Living God drew a formal critical statement from the USCCB Committee on Doctrine in 2011, sparking major debate over academic freedom.", "sources": "S6"}, {"id": "schleiermacher", "name": "Friedrich Schleiermacher", "born": 1768, "died": 1834, "century": 19, "tradition": "modern_protestant", "location": "Berlin", "landmark": true, "creed_tags": "Father of Liberal Theology; Absolute Dependence; Hermeneutics", "summary": "Prussian Reformed theologian who responded to Enlightenment skepticism by grounding religion in the 'feeling of absolute dependence.'", "works": "On Religion: Speeches to Its Cultured Despisers; The Christian Faith", "disputed": "Later targeted by Karl Barth as the archetype of anthropocentric liberalism.", "sources": "S1; S2"}, {"id": "kierkegaard", "name": "Søren Kierkegaard", "born": 1813, "died": 1855, "century": 19, "tradition": "modern_protestant", "location": "Copenhagen", "landmark": true, "creed_tags": "Christian Existentialism; Leap of Faith; Anti-Christendom", "summary": "Danish philosopher-theologian who attacked Hegelian system-building and comfortable state 'Christendom' in favor of radical individual discipleship.", "works": "Fear and Trembling; The Sickness Unto Death; Practice in Christianity", "disputed": "", "sources": "S1; S2"}, {"id": "rauschenbusch", "name": "Walter Rauschenbusch", "born": 1861, "died": 1918, "century": 20, "tradition": "modern_protestant", "location": "New York (Hell's Kitchen) / Rochester", "landmark": false, "creed_tags": "Social Gospel; Kingdom of God; Structural Sin", "summary": "Baptist pastor and seminary professor who pioneered the American Social Gospel, applying Christian ethics to industrial labor and systemic poverty.", "works": "Christianity and the Social Crisis; A Theology for the Social Gospel", "disputed": "Critiqued by Reinhold Niebuhr for excessive optimism regarding human progress.", "sources": "S3; S6"}, {"id": "barth", "name": "Karl Barth", "born": 1886, "died": 1968, "century": 20, "tradition": "modern_protestant", "location": "Safenwil / Bonn / Basel", "landmark": true, "creed_tags": "Neo-Orthodoxy; Christocentrism; Barmen Declaration", "summary": "Swiss Reformed giant who shattered liberal theology with Romans, drafted the anti-Nazi Barmen Declaration, and wrote the 13-volume Church Dogmatics.", "works": "Epistle to the Romans; Barmen Declaration; Church Dogmatics", "disputed": "Debated Emil Brunner fiercely over natural theology ('Nein!') and remains debated over whether his election doctrine implies universalism.", "sources": "S1; S2; S3"}, {"id": "tillich", "name": "Paul Tillich", "born": 1886, "died": 1965, "century": 20, "tradition": "modern_protestant", "location": "Frankfurt / New York / Harvard", "landmark": true, "creed_tags": "Method of Correlation; Ultimate Concern; Existentialism", "summary": "German-American existentialist theologian expelled by the Nazis who defined faith as 'ultimate concern' and God as the Ground of Being.", "works": "The Courage to Be; Systematic Theology; Dynamics of Faith", "disputed": "", "sources": "S1; S2"}, {"id": "niebuhr", "name": "Reinhold Niebuhr", "born": 1892, "died": 1971, "century": 20, "tradition": "modern_protestant", "location": "Detroit / New York (Union)", "landmark": true, "creed_tags": "Christian Realism; Public Theology", "summary": "American ethicist who fused Augustinian awareness of collective pride with pragmatic social engagement, influencing figures from MLK Jr. to U.S. statesmen.", "works": "Moral Man and Immoral Society; The Nature and Destiny of Man", "disputed": "", "sources": "S3; S6"}, {"id": "thurman", "name": "Howard Thurman", "born": 1899, "died": 1981, "century": 20, "tradition": "modern_protestant", "location": "Howard / San Francisco / Boston", "landmark": true, "creed_tags": "Black Mysticism; Nonviolence; Disinherited", "summary": "African American mystic, educator, and spiritual mentor to the Civil Rights Movement who read Jesus as a member of an oppressed minority.", "works": "Jesus and the Disinherited; The Inward Journey", "disputed": "", "sources": "S3; S6"}, {"id": "bonhoeffer", "name": "Dietrich Bonhoeffer", "born": 1906, "died": 1945, "century": 20, "tradition": "modern_protestant", "location": "Berlin / New York / Finkenwalde", "landmark": true, "creed_tags": "Confessing Church; Costly Grace; Religionless Christianity", "summary": "German Lutheran pastor executed by the Nazis for joining the resistance; coined 'cheap vs. costly grace' and reflected on 'religionless Christianity' in prison.", "works": "The Cost of Discipleship; Life Together; Ethics; Letters and Papers from Prison", "disputed": "Interpreters sharply divide over how to read his unfinished prison fragments on 'religionless Christianity.'", "sources": "S1; S3"}, {"id": "moltmann", "name": "Jürgen Moltmann", "born": 1926, "died": 2024, "century": 20, "tradition": "modern_protestant", "location": "Tübingen", "landmark": true, "creed_tags": "Theology of Hope; Crucified God; Social Trinity", "summary": "Former German POW who reshaped post-Auschwitz theology around eschatological hope, the suffering God of the cross, and ecological creation.", "works": "Theology of Hope; The Crucified God; God in Creation", "disputed": "Classic theists debate his rejection of divine impassibility (arguing God genuinely suffers on the cross).", "sources": "S2; S6"}, {"id": "mlk", "name": "Martin Luther King Jr.", "born": 1929, "died": 1968, "century": 20, "tradition": "modern_protestant", "location": "Montgomery / Atlanta / Boston", "landmark": true, "creed_tags": "Personalism; Beloved Community; Nonviolent Direct Action", "summary": "Baptist minister and civil rights leader who synthesized the Black church tradition, Boston Personalism, Gandhian nonviolence, and Christian Realism.", "works": "Letter from Birmingham Jail; Stride Toward Freedom; Strength to Love", "disputed": "", "sources": "S3; S6"}, {"id": "cone", "name": "James H. Cone", "born": 1938, "died": 2018, "century": 20, "tradition": "modern_protestant", "location": "New York (Union)", "landmark": true, "creed_tags": "Black Liberation Theology; The Cross and the Lynching Tree", "summary": "Founder of Black Liberation Theology who insisted that any American theology silent on white supremacy betrays the gospel of the crucified Jesus.", "works": "Black Theology and Black Power; God of the Oppressed; The Cross and the Lynching Tree", "disputed": "Earlier works were critiqued by Womanist theologians (like Delores Williams) for initially neglecting gender and Black women's experience, which Cone later acknowledged.", "sources": "S6"}, {"id": "ruether", "name": "Rosemary Radford Ruether", "born": 1936, "died": 2022, "century": 20, "tradition": "modern_protestant", "location": "Garrett-Evangelical / Claremont", "landmark": false, "creed_tags": "Feminist Theology; Ecofeminism; Anti-Judaism Critique", "summary": "Pioneering feminist and ecofeminist theologian who analyzed the intersection of patriarchy, ecological exploitation, and Christian anti-Judaism.", "works": "Sexism and God-Talk; Faith and Fratricide; Gaia & God", "disputed": "Trained and remained rooted in progressive Catholicism while teaching largely in Protestant ecumenical seminaries.", "sources": "S6"}, {"id": "kwok", "name": "Kwok Pui-lan", "born": 1952, "died": null, "century": 21, "tradition": "modern_protestant", "location": "Hong Kong / Boston / Atlanta (Emory)", "landmark": false, "creed_tags": "Postcolonial Theology; Asian Feminist Theology", "summary": "Anglican postcolonial feminist theologian examining how empire, gender, and Asian religious pluralism reshape biblical hermeneutics.", "works": "Postcolonial Imagination and Feminist Theology; Discovering the Bible in the Non-Biblical World", "disputed": "", "sources": "S6"}], "lineages": [{"source": "paul", "target": "clement_rome", "type": "teacher", "note": "Early tradition links Clement to Paul's circle in Rome/Philippi"}, {"source": "paul", "target": "ignatius_antioch", "type": "influence", "note": "Ignatius explicitly models his martyrdom letters on Paul"}, {"source": "john_evangelist", "target": "polycarp", "type": "teacher", "note": "Irenaeus reports Polycarp was instructed directly by John"}, {"source": "john_evangelist", "target": "ignatius_antioch", "type": "influence", "note": "Johannine Eucharistic and Logos themes permeate Ignatius"}, {"source": "polycarp", "target": "irenaeus", "type": "teacher", "note": "Irenaeus heard Polycarp preach in Smyrna in his youth"}, {"source": "ignatius_antioch", "target": "polycarp", "type": "teacher", "note": "Ignatius wrote personally to Polycarp en route to Rome"}, {"source": "justin_martyr", "target": "irenaeus", "type": "influence", "note": "Irenaeus quotes Justin directly against Marcion"}, {"source": "justin_martyr", "target": "clement_alexandria", "type": "influence", "note": "Alexandrian positive appraisal of Greek philosophy builds on Justin"}, {"source": "irenaeus", "target": "tertullian", "type": "influence", "note": "Tertullian draws on Irenaeus's anti-Gnostic Rule of Faith"}, {"source": "clement_alexandria", "target": "origen", "type": "teacher", "note": "Origen succeeded Clement in the Alexandrian catechetical tradition"}, {"source": "tertullian", "target": "cyprian", "type": "influence", "note": "Cyprian reportedly called Tertullian 'the Master' daily"}, {"source": "origen", "target": "arius", "type": "influence", "note": "Arius radicalized subordinationist strands of Origenist cosmology"}, {"source": "origen", "target": "athanasius", "type": "influence", "note": "Athanasius drew on Origen's doctrine of eternal generation of the Son"}, {"source": "origen", "target": "basil_caesarea", "type": "influence", "note": "Basil and Gregory compiled the Philokalia of Origen"}, {"source": "origen", "target": "gregory_nazianzus", "type": "influence", "note": "Co-editor of the Philokalia of Origen"}, {"source": "origen", "target": "gregory_nyssa", "type": "influence", "note": "Gregory of Nyssa adapted Origen's allegorical exegesis and apokatastasis"}, {"source": "antony_great", "target": "athanasius", "type": "teacher", "note": "Athanasius knew Antony personally and wrote the Life of Antony"}, {"source": "athanasius", "target": "basil_caesarea", "type": "influence", "note": "Basil built on Athanasius's Nicene defense to clarify the Holy Spirit"}, {"source": "athanasius", "target": "ambrose", "type": "influence", "note": "Ambrose transmitted Nicene orthodoxy into Latin Milan"}, {"source": "basil_caesarea", "target": "gregory_nyssa", "type": "teacher", "note": "Basil was Gregory of Nyssa's older brother and theological mentor"}, {"source": "basil_caesarea", "target": "gregory_nazianzus", "type": "teacher", "note": "Lifelong theological partner and fellow Cappadocian"}, {"source": "basil_caesarea", "target": "benedict_nursia", "type": "influence", "note": "Benedict's Rule explicitly recommends the monastic Rules of Basil"}, {"source": "gregory_nazianzus", "target": "jerome", "type": "teacher", "note": "Jerome studied Scripture under Gregory in Constantinople"}, {"source": "ambrose", "target": "augustine", "type": "teacher", "note": "Ambrose's preaching and allegorical exegesis led to Augustine's baptism (387)"}, {"source": "cyprian", "target": "augustine", "type": "influence", "note": "Augustine engaged and modified Cyprian's Donatist-era ecclesiology"}, {"source": "paul", "target": "augustine", "type": "influence", "note": "Reading Romans catalyzed Augustine's conversion and doctrine of grace"}, {"source": "athanasius", "target": "cyril_alexandria", "type": "influence", "note": "Cyril stood directly in the Alexandrian Christological line of Athanasius"}, {"source": "john_chrysostom", "target": "nestorius", "type": "influence", "note": "Both belonged to the Antiochene exegetical and Christological school"}, {"source": "augustine", "target": "leo_great", "type": "influence", "note": "Leo's Latin Christology and grace theology draw deeply on Augustine"}, {"source": "augustine", "target": "boethius", "type": "influence", "note": "Boethius explicitly cites Augustine in his Trinitarian tractates"}, {"source": "augustine", "target": "gregory_great", "type": "influence", "note": "Gregory popularized Augustinian grace and interiority for the Middle Ages"}, {"source": "benedict_nursia", "target": "gregory_great", "type": "influence", "note": "Gregory was a Benedictine monk and wrote Benedict's biography"}, {"source": "antony_great", "target": "shenoute", "type": "influence", "note": "Egyptian monastic tradition carried into Shenoute's cenobitic federation"}, {"source": "cyril_alexandria", "target": "shenoute", "type": "teacher", "note": "Shenoute accompanied Cyril to the Council of Ephesus (431)"}, {"source": "cyril_alexandria", "target": "severus_antioch", "type": "influence", "note": "Severus built non-Chalcedonian theology directly on Cyril's formula"}, {"source": "ephrem_syrian", "target": "isaac_nineveh", "type": "influence", "note": "Isaac inherited Ephrem's Syriac poetic theology of divine mercy"}, {"source": "ephrem_syrian", "target": "gregory_narek", "type": "influence", "note": "Syriac penitential lyricism shaped Armenian mystical poetry"}, {"source": "severus_antioch", "target": "bar_hebraeus", "type": "influence", "note": "Bar Hebraeus served as Maphrian in the Syriac Orthodox lineage of Severus"}, {"source": "athanasius", "target": "zara_yaqob", "type": "influence", "note": "Ethiopian Tewahedo Christology traces to Alexandrian-Cyrillian roots"}, {"source": "cyril_alexandria", "target": "zara_yaqob", "type": "influence", "note": "Tewahedo ('unified') Christology builds on Cyril of Alexandria"}, {"source": "gregory_nyssa", "target": "pseudo_dionysius", "type": "influence", "note": "Nyssa's apophatic darkness of Sinai directly shaped Dionysian mysticism"}, {"source": "pseudo_dionysius", "target": "maximus_confessor", "type": "influence", "note": "Maximus wrote scholia interpreting Dionysius in orthodox Christocentric terms"}, {"source": "gregory_nazianzus", "target": "maximus_confessor", "type": "influence", "note": "Maximus's Ambigua is a commentary on difficult passages in Nazianzus"}, {"source": "maximus_confessor", "target": "john_damascus", "type": "influence", "note": "Damascus codified Maximus's dyothelite Christology in his Exact Exposition"}, {"source": "john_damascus", "target": "photios", "type": "influence", "note": "Photios carried forward Byzantine iconophile and patristic synthesis"}, {"source": "maximus_confessor", "target": "symeon_new_theologian", "type": "influence", "note": "Byzantine monastic theosis tradition"}, {"source": "symeon_new_theologian", "target": "gregory_palamas", "type": "influence", "note": "Palamas cited Symeon's uncreated light theology in defending hesychasm"}, {"source": "maximus_confessor", "target": "gregory_palamas", "type": "influence", "note": "Palamas grounded the essence-energies distinction in Maximus and the Cappadocians"}, {"source": "gregory_palamas", "target": "solovyov", "type": "influence", "note": "Russian religious philosophy drew on Eastern theosis traditions"}, {"source": "solovyov", "target": "bulgakov", "type": "influence", "note": "Bulgakov developed Solovyov's Sophiology into a full systematic theology"}, {"source": "gregory_palamas", "target": "florovsky", "type": "influence", "note": "Palamism stood at the heart of Florovsky's Neo-Patristic Synthesis"}, {"source": "gregory_palamas", "target": "lossky", "type": "influence", "note": "Lossky brought Palamite apophaticism into 20th-century Western theology"}, {"source": "florovsky", "target": "zizioulas", "type": "teacher", "note": "Zizioulas studied under Florovsky at Harvard"}, {"source": "gregory_nyssa", "target": "zizioulas", "type": "influence", "note": "Zizioulas rooted his relational ontology in the Cappadocian Fathers"}, {"source": "augustine", "target": "anselm", "type": "influence", "note": "Anselm explicitly aimed to write nothing inconsistent with Augustine"}, {"source": "boethius", "target": "abelard", "type": "influence", "note": "Abelard's dialectic and logic grew from Boethius's Aristotle commentaries"}, {"source": "augustine", "target": "bernard_clairvaux", "type": "influence", "note": "Cistercian monastic theology drew deeply on Augustine and Gregory the Great"}, {"source": "benedict_nursia", "target": "hildegard", "type": "influence", "note": "Hildegard lived and wrote within the Benedictine monastic matrix"}, {"source": "abelard", "target": "peter_lombard", "type": "influence", "note": "Lombard's Sentences adapted Abelard's Sic et Non method systematically"}, {"source": "augustine", "target": "bonaventure", "type": "influence", "note": "Bonaventure championed Augustinian illumination over pure Aristotelianism"}, {"source": "francis_assisi", "target": "bonaventure", "type": "influence", "note": "Bonaventure served as Minister General and official biographer of Francis"}, {"source": "albertus_magnus", "target": "aquinas", "type": "teacher", "note": "Aquinas studied directly under Albertus Magnus in Paris and Cologne"}, {"source": "pseudo_dionysius", "target": "aquinas", "type": "influence", "note": "Aquinas cites Pseudo-Dionysius over 1,700 times in the Summa"}, {"source": "john_damascus", "target": "aquinas", "type": "influence", "note": "Aquinas relied extensively on Latin translations of John of Damascus"}, {"source": "peter_lombard", "target": "aquinas", "type": "influence", "note": "Aquinas launched his teaching career commenting on Lombard's Sentences"}, {"source": "bonaventure", "target": "duns_scotus", "type": "influence", "note": "Scotus continued and transformed the Franciscan theological school"}, {"source": "albertus_magnus", "target": "eckhart", "type": "influence", "note": "German Dominican Neoplatonic school of Cologne"}, {"source": "aquinas", "target": "eckhart", "type": "influence", "note": "Eckhart held Aquinas's Dominican chair in Paris while pushing apophatic language"}, {"source": "duns_scotus", "target": "ockham", "type": "influence", "note": "Ockham critically radicalized Scotus's voluntarism and critique of realism"}, {"source": "eckhart", "target": "julian_norwich", "type": "influence", "note": "Shared 14th-century vernacular contemplative culture"}, {"source": "aquinas", "target": "catherine_siena", "type": "influence", "note": "Dominican theological heritage shaped Catherine's Dialogue"}, {"source": "aquinas", "target": "las_casas", "type": "influence", "note": "Las Casas deployed Thomistic natural law to defend Indigenous rights"}, {"source": "jerome", "target": "erasmus", "type": "influence", "note": "Erasmus edited Jerome's works and emulated his philological return to sources"}, {"source": "bernard_clairvaux", "target": "ignatius_loyola", "type": "influence", "note": "Medieval affective meditation on Christ's life informed the Spiritual Exercises"}, {"source": "teresa_avila", "target": "john_cross", "type": "teacher", "note": "Teresa recruited John of the Cross to co-found the Discalced Carmelite friars"}, {"source": "augustine", "target": "wycliffe", "type": "influence", "note": "Wycliffe relied heavily on Augustine's predestinarian realism"}, {"source": "wycliffe", "target": "jan_hus", "type": "influence", "note": "Hus championed Wycliffe's reform writings at the University of Prague"}, {"source": "augustine", "target": "luther", "type": "influence", "note": "Luther was an Augustinian friar who radicalized Augustine's anti-Pelagian grace"}, {"source": "ockham", "target": "luther", "type": "influence", "note": "Trained in the Ockhamist via moderna at Erfurt"}, {"source": "jan_hus", "target": "luther", "type": "influence", "note": "At the Leipzig Debate (1519), Luther acknowledged sharing core convictions with Hus"}, {"source": "erasmus", "target": "zwingli", "type": "influence", "note": "Zwingli's humanist biblical method grew out of Erasmus's Greek New Testament"}, {"source": "luther", "target": "melanchthon", "type": "teacher", "note": "Luther's closest theological collaborator at Wittenberg"}, {"source": "zwingli", "target": "menno_simons", "type": "influence", "note": "Anabaptism emerged from radicalizing Zwingli's sola scriptura principle"}, {"source": "luther", "target": "calvin", "type": "influence", "note": "Calvin saw himself as a second-generation heir building on Luther's breakthrough"}, {"source": "augustine", "target": "calvin", "type": "influence", "note": "Calvin quotes Augustine more frequently than any other Church Father"}, {"source": "calvin", "target": "hooker", "type": "influence", "note": "Hooker engaged Reformed theology while anchoring Anglican polity in natural law"}, {"source": "aquinas", "target": "hooker", "type": "influence", "note": "Hooker explicitly drew on Thomistic natural law in Ecclesiastical Polity"}, {"source": "calvin", "target": "arminius", "type": "influence", "note": "Arminius studied under Calvin's successor Beza before revising predestination"}, {"source": "luther", "target": "spener", "type": "influence", "note": "Pietism sought to complete Luther's Reformation of doctrine with reformation of life"}, {"source": "calvin", "target": "edwards", "type": "influence", "note": "Edwards stood in the New England Puritan Reformed lineage"}, {"source": "arminius", "target": "wesley", "type": "influence", "note": "Wesley embraced evangelical Arminianism and named his journal The Arminian Magazine"}, {"source": "spener", "target": "wesley", "type": "influence", "note": "Moravian Pietism sparked Wesley's 1738 Aldersgate conversion experience"}, {"source": "athanasius", "target": "newman", "type": "influence", "note": "Studying the Arian controversy shaped Newman's theory of doctrinal development"}, {"source": "aquinas", "target": "de_lubac", "type": "influence", "note": "De Lubac recovered Aquinas's natural desire for the supernatural against neo-scholasticism"}, {"source": "aquinas", "target": "rahner", "type": "influence", "note": "Rahner fused Thomism with modern transcendental philosophy"}, {"source": "de_lubac", "target": "balthasar", "type": "teacher", "note": "De Lubac mentored Balthasar at Lyon-Fourvière in patristics"}, {"source": "de_lubac", "target": "ratzinger", "type": "influence", "note": "Ratzinger co-founded Communio with de Lubac and Balthasar"}, {"source": "bonaventure", "target": "ratzinger", "type": "influence", "note": "Ratzinger wrote his Habilitation on Bonaventure's theology of history"}, {"source": "las_casas", "target": "gutierrez", "type": "influence", "note": "Gutiérrez wrote a major historical study reclaiming Las Casas as a precursor of liberation theology"}, {"source": "rahner", "target": "gutierrez", "type": "influence", "note": "Vatican II and Rahner's theology of grace in history informed Gutiérrez's framework"}, {"source": "aquinas", "target": "johnson_elizabeth", "type": "influence", "note": "Johnson draws directly on Aquinas's doctrine of analogy in She Who Is"}, {"source": "rahner", "target": "johnson_elizabeth", "type": "influence", "note": "Rahner's mystery of God underpins Johnson's feminist systematic theology"}, {"source": "spener", "target": "schleiermacher", "type": "influence", "note": "Educated in Moravian Pietist schools, Schleiermacher called himself a 'Moravian of a higher order'"}, {"source": "luther", "target": "kierkegaard", "type": "influence", "note": "Kierkegaard radicalized Luther's inwardness and offense of the cross"}, {"source": "schleiermacher", "target": "rauschenbusch", "type": "influence", "note": "Rauschenbusch drew on 19th-century liberal Kingdom-of-God theology"}, {"source": "kierkegaard", "target": "barth", "type": "influence", "note": "Kierkegaard's 'infinite qualitative distinction' powered Barth's early Romans"}, {"source": "calvin", "target": "barth", "type": "influence", "note": "Barth revitalized Reformed dogmatics around Christocentric election"}, {"source": "schleiermacher", "target": "tillich", "type": "influence", "note": "Tillich inherited Schleiermacher's apologetic project of correlating faith and culture"}, {"source": "augustine", "target": "niebuhr", "type": "influence", "note": "Niebuhr's Christian Realism consciously retrieved Augustine's City of God"}, {"source": "rauschenbusch", "target": "mlk", "type": "influence", "note": "King credited Rauschenbusch with giving American Protestantism a permanent sense of social responsibility"}, {"source": "niebuhr", "target": "mlk", "type": "influence", "note": "King adopted Niebuhr's realism about structural power while keeping nonviolent hope"}, {"source": "thurman", "target": "mlk", "type": "teacher", "note": "King carried Thurman's Jesus and the Disinherited in his briefcase during the Montgomery Bus Boycott"}, {"source": "barth", "target": "bonhoeffer", "type": "influence", "note": "Bonhoeffer engaged Barth's revelation theology deeply during the German Church Struggle"}, {"source": "luther", "target": "bonhoeffer", "type": "influence", "note": "Bonhoeffer reinterpreted Luther's theology of the cross under Nazi tyranny"}, {"source": "barth", "target": "moltmann", "type": "influence", "note": "Moltmann extended Barth's Christocentrism into eschatology and political theology"}, {"source": "bonhoeffer", "target": "moltmann", "type": "influence", "note": "Bonhoeffer's suffering God deeply shaped Moltmann's The Crucified God"}, {"source": "barth", "target": "cone", "type": "influence", "note": "Cone wrote his Ph.D. dissertation on Karl Barth before forging Black Liberation Theology"}, {"source": "mlk", "target": "cone", "type": "influence", "note": "Cone put MLK Jr.'s Christian witness into dialogue with Malcolm X and Black Power"}, {"source": "thurman", "target": "cone", "type": "influence", "note": "Black church spirituals and mystical resilience"}, {"source": "gutierrez", "target": "cone", "type": "influence", "note": "Global liberation theology dialogues from the 1970s onward"}, {"source": "tillich", "target": "ruether", "type": "influence", "note": "Engaged 20th-century prophetic and existential theology in feminist critique"}, {"source": "ruether", "target": "kwok", "type": "influence", "note": "Kwok expanded feminist theology into Asian postcolonial hermeneutics"}, {"source": "cone", "target": "kwok", "type": "influence", "note": "Contextual liberation hermeneutics across race, empire, and gender"}], "debates": [{"source": "irenaeus", "target": "marcion", "type": "critique", "work": "Against Heresies (ca. 180)", "description": "Irenaeus defends the unity of the Old and New Testaments and one Creator God against Marcion's dualism."}, {"source": "athanasius", "target": "arius", "type": "critique", "work": "Orations Against the Arians (ca. 340)", "description": "Athanasius argues that only if the Son is fully God (homoousios) can humanity genuinely be redeemed."}, {"source": "augustine", "target": "pelagius", "type": "critique", "work": "On Nature and Grace (415)", "description": "Augustine contends that human wills are wounded by original sin and require prevenient divine grace, not merely moral example."}, {"source": "cyril_alexandria", "target": "nestorius", "type": "critique", "work": "Twelve Anathemas (430)", "description": "Cyril insists Mary is Theotokos ('God-bearer') to safeguard the single unified person of the incarnate Word."}, {"source": "severus_antioch", "target": "leo_great", "type": "critique", "work": "Philalethes (ca. 509)", "description": "Severus critiques Leo's Tome for risking a division of Christ into two acting subjects after the union."}, {"source": "bernard_clairvaux", "target": "abelard", "type": "critique", "work": "Treatise Against Abelard's Errors (1140)", "description": "Bernard attacks Abelard's dialectical method as reducing sacred mysteries to human rationalism."}, {"source": "aquinas", "target": "anselm", "type": "critique", "work": "Summa Theologiae I, q. 2, a. 1 (1268)", "description": "Aquinas rejects Anselm's a priori ontological proof in favor of five a posteriori proofs from creation."}, {"source": "duns_scotus", "target": "aquinas", "type": "critique", "work": "Ordinatio (ca. 1300)", "description": "Scotus challenges Aquinas's analogy of being and intellectualism with univocity of being and primacy of the will."}, {"source": "ockham", "target": "duns_scotus", "type": "critique", "work": "Summa Logicae (1323)", "description": "Ockham applies parsimony to reject Scotus's formal distinctions and real universals."}, {"source": "luther", "target": "erasmus", "type": "critique", "work": "The Bondage of the Will (1525)", "description": "Luther replies fiercely to Erasmus's On Free Will, insisting fallen humans cannot initiate their own salvation."}, {"source": "luther", "target": "zwingli", "type": "critique", "work": "Marburg Colloquy (1529)", "description": "Luther ('Hoc est corpus meum') refuses Zwingli's symbolic interpretation of Christ's presence in the Eucharist."}, {"source": "arminius", "target": "calvin", "type": "critique", "work": "Declaration of Sentiments (1608)", "description": "Arminius contests supralapsarian Reformed predestination, defending universal atonement and resistible grace."}, {"source": "kierkegaard", "target": "schleiermacher", "type": "critique", "work": "Philosophical Fragments (1844)", "description": "Kierkegaard challenges romantic-idealist accommodation of Christianity with the paradoxical scandal of the Incarnation."}, {"source": "barth", "target": "schleiermacher", "type": "critique", "work": "Epistle to the Romans (1922)", "description": "Barth's dialectical 'bomb on the playground of the theologians' rejects starting theology from human religious experience."}, {"source": "niebuhr", "target": "rauschenbusch", "type": "critique", "work": "Moral Man and Immoral Society (1932)", "description": "Niebuhr faults Social Gospel optimism for underestimating collective egoism and the persistence of power politics."}, {"source": "balthasar", "target": "rahner", "type": "critique", "work": "Cordula oder der Ernstfall (1966)", "description": "Balthasar critiques Rahner's 'Anonymous Christian' as blunting the dramatic call of Christian martyrdom."}, {"source": "ratzinger", "target": "gutierrez", "type": "critique", "work": "CDF Instruction Libertatis Nuntius (1984)", "description": "Ratzinger warns against uncritical borrowing of Marxist class-conflict frameworks in liberation theology."}, {"source": "florovsky", "target": "bulgakov", "type": "critique", "work": "Ways of Russian Theology (1937)", "description": "Florovsky opposes Bulgakov's Sophiology, advocating a disciplined return to patristic categories instead."}, {"source": "aquinas", "target": "augustine", "type": "defense", "work": "Summa Theologiae (1265–1274)", "description": "Aquinas synthesizes Augustinian grace and Trinitarian theology with Aristotelian metaphysics."}, {"source": "melanchthon", "target": "luther", "type": "defense", "work": "Apology of the Augsburg Confession (1531)", "description": "Melanchthon systematically defends Luther's doctrine of justification before imperial Catholic theologians."}, {"source": "gregory_palamas", "target": "symeon_new_theologian", "type": "defense", "work": "Triads (1338–1341)", "description": "Palamas defends Athonite hesychast experience of divine light in continuity with Symeon and the Cappadocians."}, {"source": "moltmann", "target": "bonhoeffer", "type": "defense", "work": "The Crucified God (1972)", "description": "Moltmann develops Bonhoeffer's prison insight ('only the suffering God can help') into a Trinitarian theology of the cross."}], "sources": [{"id": "S1", "citation": "F. L. Cross & E. A. Livingstone (eds.), The Oxford Dictionary of the Christian Church (4th ed., Oxford University Press, 2022)."}, {"id": "S2", "citation": "Jaroslav Pelikan, The Christian Tradition: A History of the Development of Doctrine, Vols. 1–5 (University of Chicago Press, 1971–1989)."}, {"id": "S3", "citation": "Diarmaid MacCulloch, Christianity: The First Three Thousand Years (Viking/Penguin, 2009)."}, {"id": "S4", "citation": "John Meyendorff, Byzantine Theology: Historical Trends and Doctrinal Themes (Fordham University Press, 1974)."}, {"id": "S5", "citation": "Sebastian Brock, An Introduction to Syriac Studies & The Luminous Eye (Cistercian Publications, 1992/2006)."}, {"id": "S6", "citation": "Justo L. González, A History of Christian Thought & Modern Contextual Theology Surveys (Abingdon / Fortress Press)."}]};
+
+    // Global State
+    let DATA = null;
+    let traditionMap = new Map();
+    let nodeMap = new Map();
+    let nodes = [];
+    let lineages = [];
+    let debates = [];
+    let sourceMap = new Map();
+
+    let currentLayout = "tree";
+    let showTeachers = true;
+    let showInfluences = true;
+    let showDebates = false;
+    let showNames = true;
+    let activeTradition = null;
+    let selectedId = null;
+    let hoveredId = null;
+    let hoveredDebate = null;
+    let activeChain = null; // array of node IDs from root -> selected
+    let chainStepIdx = -1;
+
+    // Camera & Animation
+    const cam = { x: 0, y: 0, z: 0.72, tx: 0, ty: 0, tz: 0.72 };
+    let isDragging = false, dragMoved = false, lastMX = 0, lastMY = 0;
+    let worldBounds = { minX: -1000, maxX: 1000, minY: -600, maxY: 600 };
+    let centuryBands = []; // { century, yTop, yBottom }
+
+    const canvas = document.getElementById("board");
+    const ctx = canvas.getContext("2d");
+    const mini = document.getElementById("minimap");
+    const mctx = mini.getContext("2d");
+    const tooltip = document.getElementById("tooltip");
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 3200);
+    }
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function loadDataset(raw, label) {
+      DATA = raw;
+      traditionMap.clear();
+      (raw.traditions || EMBEDDED_DATA.traditions).forEach((t, idx) => {
+        traditionMap.set(t.id, { ...t, index: idx });
+      });
+
+      sourceMap.clear();
+      (raw.sources || []).forEach(s => sourceMap.set(s.id, s.citation));
+
+      nodeMap.clear();
+      nodes = (raw.thinkers || []).map(t => {
+        const tr = traditionMap.get(t.tradition) || { color: "#94a3b8", label: t.tradition, index: 0 };
+        const n = {
+          ...t,
+          born: Number(t.born) || 0,
+          died: t.died === "" || t.died === null || t.died === undefined ? null : Number(t.died),
+          century: Number(t.century) || Math.max(1, Math.ceil((Number(t.born) || 1) / 100)),
+          landmark: t.landmark === true || String(t.landmark).toUpperCase() === "TRUE",
+          color: tr.color,
+          traditionLabel: tr.label,
+          traditionIdx: tr.index,
+          x: 0, y: 0, tx: 0, ty: 0,
+          parents: [], children: [],
+          debates: []
+        };
+        nodeMap.set(n.id, n);
+        return n;
+      });
+
+      lineages = (raw.lineages || []).filter(e => nodeMap.has(e.source) && nodeMap.has(e.target));
+      lineages.forEach(e => {
+        const s = nodeMap.get(e.source), d = nodeMap.get(e.target);
+        s.children.push({ id: d.id, type: e.type, note: e.note || "" });
+        d.parents.push({ id: s.id, type: e.type, note: e.note || "" });
+      });
+
+      debates = (raw.debates || []).filter(d => nodeMap.has(d.source) && nodeMap.has(d.target));
+      debates.forEach(d => {
+        nodeMap.get(d.source).debates.push(d);
+        nodeMap.get(d.target).debates.push(d);
+      });
+
+      document.getElementById("statBadge").textContent = `${nodes.length} thinkers · ${lineages.length} links`;
+      document.getElementById("dataSourceLabel").textContent = label;
+
+      buildLegend();
+      buildKeyModal();
+      computeLayout(currentLayout, true);
+      fitToScreen(true);
+      applyUrlHash();
+    }
+
+    function computeLayout(mode, instant = false) {
+      currentLayout = mode;
+      centuryBands = [];
+
+      if (mode === "tree") {
+        // Chronological rows grouped by century, ordered horizontally by tradition stream
+        const byCent = new Map();
+        nodes.forEach(n => {
+          if (!byCent.has(n.century)) byCent.set(n.century, []);
+          byCent.get(n.century).push(n);
+        });
+        const cents = Array.from(byCent.keys()).sort((a, b) => a - b);
+        let curY = 0;
+        const cardGapX = 210;
+        const rowGapY = 128;
+
+        cents.forEach(c => {
+          const arr = byCent.get(c).sort((a, b) => a.traditionIdx - b.traditionIdx || a.born - b.born);
+          const maxPerRow = Math.max(8, Math.ceil(Math.sqrt(arr.length * 4)));
+          const rows = Math.ceil(arr.length / maxPerRow);
+          for (let r = 0; r < rows; r++) {
+            const slice = arr.slice(r * maxPerRow, (r + 1) * maxPerRow);
+            const totalW = (slice.length - 1) * cardGapX;
+            slice.forEach((n, i) => {
+              n.tx = -totalW / 2 + i * cardGapX;
+              n.ty = curY;
+            });
+            curY += rowGapY;
+          }
+          curY += 34;
+        });
+      } else if (mode === "spread") {
+        // 8 parallel tradition columns sorted chronologically
+        const trList = Array.from(traditionMap.values()).sort((a, b) => a.index - b.index);
+        const colW = 285;
+        const totalW = (trList.length - 1) * colW;
+        const minBorn = Math.min(...nodes.map(n => n.born), 0);
+        const maxBorn = Math.max(...nodes.map(n => n.born), 2000);
+
+        trList.forEach((tr, cIdx) => {
+          const colNodes = nodes.filter(n => n.tradition === tr.id).sort((a, b) => a.born - b.born);
+          const baseX = -totalW / 2 + cIdx * colW;
+          let lastY = -99999;
+          colNodes.forEach(n => {
+            const normY = ((n.born - minBorn) / Math.max(1, maxBorn - minBorn)) * 2200;
+            const y = Math.max(normY, lastY + 110);
+            n.tx = baseX;
+            n.ty = y;
+            lastY = y;
+          });
+        });
+      } else if (mode === "centuries") {
+        // Explicit horizontal century bands comparing traditions side-by-side
+        const byCent = new Map();
+        nodes.forEach(n => {
+          if (!byCent.has(n.century)) byCent.set(n.century, []);
+          byCent.get(n.century).push(n);
+        });
+        const cents = Array.from(byCent.keys()).sort((a, b) => a - b);
+        let curY = 0;
+        const cardGapX = 205;
+        cents.forEach(c => {
+          const arr = byCent.get(c).sort((a, b) => a.traditionIdx - b.traditionIdx || a.born - b.born);
+          const yTop = curY - 46;
+          const maxPerRow = 10;
+          const rows = Math.ceil(arr.length / maxPerRow);
+          for (let r = 0; r < rows; r++) {
+            const slice = arr.slice(r * maxPerRow, (r + 1) * maxPerRow);
+            slice.forEach((n, i) => {
+              n.tx = 120 + i * cardGapX;
+              n.ty = curY;
+            });
+            curY += 116;
+          }
+          const yBottom = curY - 44;
+          centuryBands.push({ century: c, yTop, yBottom });
+          curY += 38;
+        });
+      }
+
+      if (instant) {
+        nodes.forEach(n => { n.x = n.tx; n.y = n.ty; });
+      }
+      recalcBounds();
+      updateHash();
+    }
+
+    function recalcBounds() {
+      if (!nodes.length) return;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      nodes.forEach(n => {
+        if (n.tx < minX) minX = n.tx;
+        if (n.tx > maxX) maxX = n.tx;
+        if (n.ty < minY) minY = n.ty;
+        if (n.ty > maxY) maxY = n.ty;
+      });
+      worldBounds = { minX: minX - 240, maxX: maxX + 240, minY: minY - 160, maxY: maxY + 160 };
+    }
+
+    function fitToScreen(instant = false) {
+      const w = Math.max(1, worldBounds.maxX - worldBounds.minX);
+      const h = Math.max(1, worldBounds.maxY - worldBounds.minY);
+      const padX = window.innerWidth * 0.88;
+      const padY = (window.innerHeight - 120) * 0.86;
+      const z = Math.min(1.1, Math.max(0.18, Math.min(padX / w, padY / h)));
+      const cx = (worldBounds.minX + worldBounds.maxX) / 2;
+      const cy = (worldBounds.minY + worldBounds.maxY) / 2;
+      cam.tz = z;
+      cam.tx = window.innerWidth / 2 - cx * z;
+      cam.ty = window.innerHeight / 2 - cy * z + 18;
+      if (instant) { cam.x = cam.tx; cam.y = cam.ty; cam.z = cam.tz; }
+    }
+
+    function focusNode(id, zoomTarget = 1.08) {
+      const n = nodeMap.get(id);
+      if (!n) return;
+      const drawerOffset = document.getElementById("drawer").classList.contains("open") ? -170 : 0;
+      cam.tz = Math.max(cam.tz, zoomTarget);
+      cam.tx = (window.innerWidth / 2 + drawerOffset) - n.tx * cam.tz;
+      cam.ty = window.innerHeight / 2 - n.ty * cam.tz;
+    }
+
+    // BFS Shortest Path back to 1st-century / root node
+    function computeShortestChain(targetId) {
+      const target = nodeMap.get(targetId);
+      if (!target) return [targetId];
+      // Traverse upward via parents (prefer teacher edges first)
+      const queue = [[targetId]];
+      const visited = new Set([targetId]);
+      let bestPath = [targetId];
+      while (queue.length) {
+        const path = queue.shift();
+        const curr = nodeMap.get(path[0]);
+        if (!curr.parents.length || curr.century === 1) {
+          return path;
+        }
+        if (path.length > bestPath.length) bestPath = path;
+        const sortedParents = [...curr.parents].sort((a, b) => (a.type === "teacher" ? -1 : 1));
+        for (const p of sortedParents) {
+          if (!visited.has(p.id)) {
+            visited.add(p.id);
+            queue.push([p.id, ...path]);
+          }
+        }
+      }
+      return bestPath;
+    }
+
+    // Related sets for highlighting
+    function getHighlightSets() {
+      if (!selectedId) return null;
+      const up = new Set(), down = new Set();
+      const qUp = [selectedId], qDown = [selectedId];
+      while (qUp.length) {
+        const cur = nodeMap.get(qUp.shift());
+        cur.parents.forEach(p => { if (!up.has(p.id)) { up.add(p.id); qUp.push(p.id); } });
+      }
+      while (qDown.length) {
+        const cur = nodeMap.get(qDown.shift());
+        cur.children.forEach(c => { if (!down.has(c.id)) { down.add(c.id); qDown.push(c.id); } });
+      }
+      return { up, down };
+    }
+
+    // Coordinate helpers
+    function worldToScreen(wx, wy) {
+      return { x: wx * cam.z + cam.x, y: wy * cam.z + cam.y };
+    }
+    function screenToWorld(sx, sy) {
+      return { x: (sx - cam.x) / cam.z, y: (sy - cam.y) / cam.z };
+    }
+
+    // Card dimensions in world space
+    const CARD_W = 166, CARD_H = 66;
+
+    function hitTestNode(sx, sy) {
+      const w = screenToWorld(sx, sy);
+      const halfW = cam.z < 0.55 ? 72 : CARD_W / 2;
+      const halfH = cam.z < 0.55 ? 24 : CARD_H / 2;
+      for (let i = nodes.length - 1; i >= 0; i--) {
+        const n = nodes[i];
+        if (Math.abs(w.x - n.x) <= halfW && Math.abs(w.y - n.y) <= halfH) return n;
+      }
+      return null;
+    }
+
+    function hitTestDebate(sx, sy) {
+      if (!showDebates) return null;
+      const w = screenToWorld(sx, sy);
+      for (const d of debates) {
+        const a = nodeMap.get(d.source), b = nodeMap.get(d.target);
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2 - Math.min(180, Math.hypot(b.x - a.x, b.y - a.y) * 0.24);
+        // Sample quadratic curve
+        for (let t = 0.08; t <= 0.92; t += 0.07) {
+          const it = 1 - t;
+          const px = it * it * a.x + 2 * it * t * mx + t * t * b.x;
+          const py = it * it * a.y + 2 * it * t * my + t * t * b.y;
+          if (Math.hypot(w.x - px, w.y - py) < 14 / Math.max(0.4, cam.z)) return d;
+        }
+      }
+      return null;
+    }
+
+    function roundRect(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    }
+
+    function formatDates(n) {
+      const b = n.born < 0 ? `${Math.abs(n.born)} BCE` : `${n.born}`;
+      const d = n.died === null ? "present" : `${n.died}`;
+      return `${b} – ${d}`;
+    }
+
+    // Main Render Loop (60 FPS with viewport frustum culling + greedy label collision avoidance)
+    function render() {
+      // Smooth interpolation
+      cam.x += (cam.tx - cam.x) * 0.16;
+      cam.y += (cam.ty - cam.y) * 0.16;
+      cam.z += (cam.tz - cam.z) * 0.16;
+      nodes.forEach(n => {
+        n.x += (n.tx - n.x) * 0.14;
+        n.y += (n.ty - n.y) * 0.14;
+      });
+
+      const W = window.innerWidth, H = window.innerHeight;
+      ctx.clearRect(0, 0, W, H);
+
+      // Subtle dot grid
+      ctx.save();
+      ctx.fillStyle = "rgba(148, 163, 184, 0.07)";
+      const gridStep = 64 * cam.z;
+      if (gridStep > 14) {
+        const ox = ((cam.x % gridStep) + gridStep) % gridStep;
+        const oy = ((cam.y % gridStep) + gridStep) % gridStep;
+        for (let gx = ox; gx < W; gx += gridStep) {
+          for (let gy = oy; gy < H; gy += gridStep) {
+            ctx.fillRect(gx, gy, 1.5, 1.5);
+          }
+        }
+      }
+      ctx.restore();
+
+      const viewMin = screenToWorld(-260, -160);
+      const viewMax = screenToWorld(W + 260, H + 160);
+      const hl = getHighlightSets();
+      const chainSet = activeChain ? new Set(activeChain) : null;
+
+      // Century bands background in Centuries mode
+      if (currentLayout === "centuries" && centuryBands.length) {
+        ctx.save();
+        centuryBands.forEach((b, idx) => {
+          const syTop = b.yTop * cam.z + cam.y;
+          const syBot = b.yBottom * cam.z + cam.y;
+          if (syBot < 0 || syTop > H) return;
+          ctx.fillStyle = idx % 2 === 0 ? "rgba(30, 41, 59, 0.25)" : "rgba(15, 23, 42, 0.12)";
+          ctx.fillRect(0, syTop, W, syBot - syTop);
+          ctx.strokeStyle = "rgba(51, 65, 85, 0.35)";
+          ctx.beginPath(); ctx.moveTo(0, syTop); ctx.lineTo(W, syTop); ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      // Spread column headers
+      if (currentLayout === "spread") {
+        ctx.save();
+        const trList = Array.from(traditionMap.values()).sort((a, b) => a.index - b.index);
+        const colW = 285, totalW = (trList.length - 1) * colW;
+        trList.forEach((tr, idx) => {
+          const sx = (-totalW / 2 + idx * colW) * cam.z + cam.x;
+          if (sx < -180 || sx > W + 180) return;
+          ctx.fillStyle = tr.color;
+          ctx.font = "700 11px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(tr.label.toUpperCase(), sx, 76);
+        });
+        ctx.restore();
+      }
+
+      // Draw World Layer
+      ctx.save();
+      ctx.translate(cam.x, cam.y);
+      ctx.scale(cam.z, cam.z);
+
+      // 1. Lineage Edges (with frustum culling)
+      lineages.forEach(e => {
+        if (e.type === "teacher" && !showTeachers) return;
+        if (e.type === "influence" && !showInfluences) return;
+        const a = nodeMap.get(e.source), b = nodeMap.get(e.target);
+        const minEX = Math.min(a.x, b.x), maxEX = Math.max(a.x, b.x);
+        const minEY = Math.min(a.y, b.y), maxEY = Math.max(a.y, b.y);
+        if (maxEX < viewMin.x || minEX > viewMax.x || maxEY < viewMin.y || minEY > viewMax.y) return;
+
+        let alpha = e.type === "teacher" ? 0.32 : 0.16;
+        let stroke = e.type === "teacher" ? "#94a3b8" : "#64748b";
+        let width = e.type === "teacher" ? 1.6 : 1.1;
+
+        if (activeTradition && a.tradition !== activeTradition && b.tradition !== activeTradition) {
+          alpha = 0.04;
+        }
+        if (hl) {
+          const isUp = (b.id === selectedId && hl.up.has(a.id)) || (hl.up.has(a.id) && hl.up.has(b.id));
+          const isDown = (a.id === selectedId && hl.down.has(b.id)) || (hl.down.has(a.id) && hl.down.has(b.id));
+          if (chainSet && chainSet.has(a.id) && chainSet.has(b.id)) {
+            stroke = "#38bdf8"; alpha = 0.95; width = 3.0;
+          } else if (isUp) {
+            stroke = "#f59e0b"; alpha = 0.85; width = 2.2;
+          } else if (isDown) {
+            stroke = "#22d3ee"; alpha = 0.85; width = 2.2;
+          } else {
+            alpha = 0.035;
+          }
+        }
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = width;
+        if (e.type === "influence") ctx.setLineDash([4, 5]);
+        ctx.beginPath();
+        const midY = (a.y + b.y) / 2;
+        ctx.moveTo(a.x, a.y);
+        ctx.bezierCurveTo(a.x, midY, b.x, midY, b.x, b.y);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // 2. Books & Debates Overlay
+      if (showDebates) {
+        debates.forEach(d => {
+          const a = nodeMap.get(d.source), b = nodeMap.get(d.target);
+          const isHover = hoveredDebate === d;
+          const isSel = selectedId && (a.id === selectedId || b.id === selectedId);
+          ctx.save();
+          ctx.strokeStyle = d.type === "critique" ? "#f87171" : "#4ade80";
+          ctx.lineWidth = isHover ? 3.4 : (isSel ? 2.6 : 1.8);
+          ctx.globalAlpha = isHover || isSel ? 0.96 : (selectedId ? 0.14 : 0.68);
+          if (d.type === "critique") ctx.setLineDash([7, 5]);
+          const mx = (a.x + b.x) / 2;
+          const my = (a.y + b.y) / 2 - Math.min(180, Math.hypot(b.x - a.x, b.y - a.y) * 0.24);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.quadraticCurveTo(mx, my, b.x, b.y);
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      // 3. Nodes (Semantic Zoom + Viewport Frustum Culling)
+      const zoomedOut = cam.z < 0.62;
+      const visibleNodes = [];
+
+      nodes.forEach(n => {
+        if (n.x < viewMin.x || n.x > viewMax.x || n.y < viewMin.y || n.y > viewMax.y) return;
+        visibleNodes.push(n);
+
+        let alpha = 1.0;
+        if (activeTradition && n.tradition !== activeTradition) alpha = 0.15;
+        if (hl) {
+          if (n.id === selectedId || hl.up.has(n.id) || hl.down.has(n.id) || (chainSet && chainSet.has(n.id))) {
+            alpha = 1.0;
+          } else {
+            alpha = 0.14;
+          }
+        }
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const isSel = n.id === selectedId;
+        const isHov = n.id === hoveredId;
+
+        if (zoomedOut) {
+          // Compact color bar pill
+          const bw = n.landmark ? 96 : 64;
+          const bh = n.landmark ? 18 : 12;
+          roundRect(ctx, n.x - bw / 2, n.y - bh / 2, bw, bh, bh / 2);
+          ctx.fillStyle = n.color;
+          ctx.fill();
+          if (isSel || isHov || (chainSet && chainSet.has(n.id))) {
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 3 / cam.z;
+            ctx.stroke();
+          }
+        } else {
+          // Full scholarly card
+          const x = n.x - CARD_W / 2, y = n.y - CARD_H / 2;
+          roundRect(ctx, x, y, CARD_W, CARD_H, 9);
+          ctx.fillStyle = isSel ? "#1e293b" : "#111827";
+          ctx.fill();
+          ctx.strokeStyle = isSel ? "#ffffff" : (isHov ? n.color : "#26344d");
+          ctx.lineWidth = isSel ? 2.4 : (isHov ? 1.8 : 1.1);
+          ctx.stroke();
+
+          // Left accent stripe
+          roundRect(ctx, x, y, 5, CARD_H, 4);
+          ctx.fillStyle = n.color;
+          ctx.fill();
+
+          // Debate / Disputed mini dot indicators
+          if (n.disputed) {
+            ctx.fillStyle = "#f59e0b";
+            ctx.beginPath(); ctx.arc(x + CARD_W - 11, y + 11, 3.3, 0, Math.PI * 2); ctx.fill();
+          }
+          if (n.debates.length) {
+            ctx.fillStyle = "#f87171";
+            ctx.beginPath(); ctx.arc(x + CARD_W - (n.disputed ? 21 : 11), y + 11, 3.3, 0, Math.PI * 2); ctx.fill();
+          }
+
+          if (showNames) {
+            ctx.fillStyle = "#f8fafc";
+            ctx.font = n.landmark ? "700 11.5px Inter, sans-serif" : "600 11px Inter, sans-serif";
+            ctx.textAlign = "left";
+            const label = n.name.length > 21 ? n.name.slice(0, 20) + "…" : n.name;
+            ctx.fillText(label, x + 12, y + 22);
+
+            ctx.fillStyle = "#94a3b8";
+            ctx.font = "500 9.5px Inter, sans-serif";
+            ctx.fillText(formatDates(n), x + 12, y + 37);
+
+            const firstTag = (n.creed_tags || "").split(";")[0].trim();
+            if (firstTag) {
+              ctx.fillStyle = n.color;
+              ctx.font = "500 9px Inter, sans-serif";
+              const tagTxt = firstTag.length > 23 ? firstTag.slice(0, 22) + "…" : firstTag;
+              ctx.fillText(tagTxt, x + 12, y + 53);
+            }
+          }
+        }
+        ctx.restore();
+      });
+
+      ctx.restore(); // end world transform
+
+      // 4. Screen-space constant-size landmark labels (when zoomed out) with greedy bounding-box collision avoidance
+      if (zoomedOut && showNames) {
+        const placedBoxes = [];
+        const candidates = visibleNodes
+          .filter(n => n.landmark || n.id === selectedId || n.id === hoveredId || (chainSet && chainSet.has(n.id)))
+          .sort((a, b) => {
+            const pA = (a.id === selectedId ? 3 : 0) + (a.id === hoveredId ? 2 : 0) + (a.landmark ? 1 : 0);
+            const pB = (b.id === selectedId ? 3 : 0) + (b.id === hoveredId ? 2 : 0) + (b.landmark ? 1 : 0);
+            return pB - pA;
+          });
+
+        ctx.save();
+        ctx.font = "600 11px Inter, sans-serif";
+        ctx.textAlign = "center";
+
+        candidates.forEach(n => {
+          if (activeTradition && n.tradition !== activeTradition && n.id !== selectedId) return;
+          if (hl && n.id !== selectedId && !hl.up.has(n.id) && !hl.down.has(n.id) && !(chainSet && chainSet.has(n.id))) return;
+          const sc = worldToScreen(n.x, n.y);
+          const textW = ctx.measureText(n.name).width + 12;
+          const box = { x1: sc.x - textW / 2, y1: sc.y - 26, x2: sc.x + textW / 2, y2: sc.y - 8 };
+
+          // Greedy collision check
+          const collides = placedBoxes.some(b => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2));
+          if (collides && n.id !== selectedId && n.id !== hoveredId) return;
+          placedBoxes.push(box);
+
+          roundRect(ctx, box.x1, box.y1, textW, 18, 5);
+          ctx.fillStyle = "rgba(11, 15, 23, 0.86)";
+          ctx.fill();
+          ctx.strokeStyle = n.id === selectedId ? "#fff" : "rgba(148,163,184,0.28)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          ctx.fillStyle = "#f8fafc";
+          ctx.fillText(n.name, sc.x, sc.y - 13);
+        });
+        ctx.restore();
+      }
+
+      // 5. Sticky left-margin century labels in Centuries mode
+      if (currentLayout === "centuries" && centuryBands.length) {
+        ctx.save();
+        centuryBands.forEach(b => {
+          const sy = ((b.yTop + b.yBottom) / 2) * cam.z + cam.y;
+          if (sy < 60 || sy > H - 50) return;
+          const ord = b.century === 1 ? "1st c." : b.century === 2 ? "2nd c." : b.century === 3 ? "3rd c." : `${b.century}th c.`;
+          roundRect(ctx, 12, sy - 12, 58, 24, 6);
+          ctx.fillStyle = "rgba(17, 24, 39, 0.92)";
+          ctx.fill();
+          ctx.strokeStyle = "#334155";
+          ctx.stroke();
+          ctx.fillStyle = "#cbd5e1";
+          ctx.font = "700 11px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(ord, 41, sy + 4);
+        });
+        ctx.restore();
+      }
+
+      renderMinimap();
+      document.getElementById("zoomReadout").textContent = `${Math.round(cam.z * 100)}%`;
+      requestAnimationFrame(render);
+    }
+
+    function renderMinimap() {
+      const mw = mini.width, mh = mini.height;
+      mctx.clearRect(0, 0, mw, mh);
+      mctx.fillStyle = "#080c14";
+      mctx.fillRect(0, 0, mw, mh);
+
+      const bw = Math.max(1, worldBounds.maxX - worldBounds.minX);
+      const bh = Math.max(1, worldBounds.maxY - worldBounds.minY);
+      const scale = Math.min((mw - 16) / bw, (mh - 16) / bh);
+      const ox = (mw - bw * scale) / 2 - worldBounds.minX * scale;
+      const oy = (mh - bh * scale) / 2 - worldBounds.minY * scale;
+
+      nodes.forEach(n => {
+        mctx.fillStyle = n.color;
+        mctx.globalAlpha = (!activeTradition || n.tradition === activeTradition) ? 0.9 : 0.2;
+        mctx.fillRect(n.x * scale + ox - 2, n.y * scale + oy - 1.5, 4, 3);
+      });
+      mctx.globalAlpha = 1;
+
+      // Viewport rect
+      const tl = screenToWorld(0, 0);
+      const br = screenToWorld(window.innerWidth, window.innerHeight);
+      mctx.strokeStyle = "#38bdf8";
+      mctx.lineWidth = 2;
+      mctx.strokeRect(tl.x * scale + ox, tl.y * scale + oy, (br.x - tl.x) * scale, (br.y - tl.y) * scale);
+    }
+
+    // Drawer UI
+    function openDrawer(id) {
+      const n = nodeMap.get(id);
+      if (!n) return;
+      selectedId = id;
+      activeChain = null;
+      chainStepIdx = -1;
+      updateHash();
+
+      document.getElementById("dName").textContent = n.name;
+      document.getElementById("dDates").innerHTML = `<span style="color:${n.color};font-weight:600">${n.traditionLabel}</span> · ${formatDates(n)} · ${n.location || ""}`;
+
+      const tags = (n.creed_tags || "").split(";").map(s => s.trim()).filter(Boolean);
+      const works = (n.works || "").split(";").map(s => s.trim()).filter(Boolean);
+      const srcIds = (n.sources || "").split(";").map(s => s.trim()).filter(Boolean);
+
+      let html = "";
+      if (tags.length) {
+        html += `<div class="tag-row">${tags.map(t => `<span class="tag">${t}</span>`).join("")}</div>`;
+      }
+      html += `<p class="drawer-summary">${n.summary || ""}</p>`;
+
+      if (n.disputed) {
+        html += `<div class="disputed-box"><strong>Disputed / Contested</strong>${n.disputed}</div>`;
+      }
+
+      // Check Chain button & container
+      html += `<div>
+        <button class="btn toggle-on" id="btnCheckChain" style="width:100%; padding:8px;">Check Chain to 1st-Century Roots</button>
+        <div id="chainContainer" style="margin-top:10px; display:none;"></div>
+      </div>`;
+
+      if (works.length) {
+        html += `<div><div class="sec-label">Major Works</div><div class="tag-row">${works.map(w => `<span class="tag" style="color:#e2e8f0;background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.25)">${w}</span>`).join("")}</div></div>`;
+      }
+
+      if (n.parents.length) {
+        html += `<div><div class="sec-label">Teachers &amp; Predecessors (${n.parents.length})</div><div>${n.parents.map(p => {
+          const pn = nodeMap.get(p.id);
+          return `<span class="link-chip up" data-jump="${pn.id}" title="${p.note}">${pn.name} <span style="color:var(--muted);font-size:10.5px">(${p.type})</span></span>`;
+        }).join("")}</div></div>`;
+      }
+
+      if (n.children.length) {
+        html += `<div><div class="sec-label">Students &amp; Heirs (${n.children.length})</div><div>${n.children.map(c => {
+          const cn = nodeMap.get(c.id);
+          return `<span class="link-chip down" data-jump="${cn.id}" title="${c.note}">${cn.name} <span style="color:var(--muted);font-size:10.5px">(${c.type})</span></span>`;
+        }).join("")}</div></div>`;
+      }
+
+      if (n.debates.length) {
+        html += `<div><div class="sec-label">Books &amp; Debates (${n.debates.length})</div>${n.debates.map(d => {
+          const other = nodeMap.get(d.source === n.id ? d.target : d.source);
+          const role = d.type === "critique" ? (d.source === n.id ? `Critiqued ${other.name}` : `Critiqued by ${other.name}`) : (d.source === n.id ? `Defended/Synthesized ${other.name}` : `Defended by ${other.name}`);
+          return `<div class="debate-card ${d.type}">
+            <div style="font-weight:600;margin-bottom:2px;">${role} · <span style="color:var(--muted)">${d.work}</span></div>
+            <div style="color:#cbd5e1">${d.description}</div>
+          </div>`;
+        }).join("")}</div>`;
+      }
+
+      if (srcIds.length) {
+        html += `<div><div class="sec-label">Verified Sources</div>${srcIds.map(sid => `<div class="source-item">[${sid}] ${sourceMap.get(sid) || sid}</div>`).join("")}</div>`;
+      }
+
+      const body = document.getElementById("drawerBody");
+      body.innerHTML = html;
+      document.getElementById("drawer").classList.add("open");
+
+      body.querySelectorAll("[data-jump]").forEach(el => {
+        el.addEventListener("click", () => {
+          openDrawer(el.dataset.jump);
+          focusNode(el.dataset.jump, 1.05);
+        });
+      });
+
+      document.getElementById("btnCheckChain").addEventListener("click", () => {
+        activeChain = computeShortestChain(n.id);
+        chainStepIdx = activeChain.length - 1;
+        renderChainBox();
+        focusNode(activeChain[chainStepIdx], 1.05);
+      });
+    }
+
+    function renderChainBox() {
+      const box = document.getElementById("chainContainer");
+      if (!activeChain || !box) return;
+      box.style.display = "block";
+      box.innerHTML = `<div class="chain-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span class="sec-label" style="margin:0;color:var(--cyan)">Lineage Chain (${activeChain.length} steps)</span>
+          <div style="display:flex;gap:5px;">
+            <button class="btn" id="chainPrev" style="padding:3px 7px;">← Earlier</button>
+            <button class="btn" id="chainNext" style="padding:3px 7px;">Later →</button>
+          </div>
+        </div>
+        ${activeChain.map((cid, idx) => {
+          const cn = nodeMap.get(cid);
+          return `<div class="chain-step ${idx === chainStepIdx ? "current" : ""}" data-cidx="${idx}">
+            <span class="dot" style="background:${cn.color}"></span>
+            <span>${idx + 1}. ${cn.name}</span>
+            <span style="margin-left:auto;color:var(--muted);font-size:11px">${cn.century}c</span>
+          </div>`;
+        }).join("")}
+      </div>`;
+
+      box.querySelectorAll("[data-cidx]").forEach(el => {
+        el.addEventListener("click", () => {
+          chainStepIdx = Number(el.dataset.cidx);
+          focusNode(activeChain[chainStepIdx], 1.05);
+          renderChainBox();
+        });
+      });
+      document.getElementById("chainPrev").onclick = () => {
+        if (chainStepIdx > 0) { chainStepIdx--; focusNode(activeChain[chainStepIdx], 1.05); renderChainBox(); }
+      };
+      document.getElementById("chainNext").onclick = () => {
+        if (chainStepIdx < activeChain.length - 1) { chainStepIdx++; focusNode(activeChain[chainStepIdx], 1.05); renderChainBox(); }
+      };
+    }
+
+    function closeDrawer() {
+      document.getElementById("drawer").classList.remove("open");
+      selectedId = null;
+      activeChain = null;
+      updateHash();
+    }
+
+    // Legend & Key Modal Builders
+    function buildLegend() {
+      const bar = document.getElementById("legendBar");
+      bar.innerHTML = "";
+      Array.from(traditionMap.values()).forEach(tr => {
+        const pill = document.createElement("div");
+        pill.className = "pill";
+        pill.innerHTML = `<span class="dot" style="background:${tr.color}"></span><span>${tr.label}</span>`;
+        pill.onclick = () => {
+          activeTradition = activeTradition === tr.id ? null : tr.id;
+          bar.querySelectorAll(".pill").forEach((p, idx) => {
+            const tid = Array.from(traditionMap.values())[idx].id;
+            p.classList.toggle("selected", activeTradition === tid);
+            p.classList.toggle("dimmed", activeTradition !== null && activeTradition !== tid);
+          });
+        };
+        bar.appendChild(pill);
+      });
+    }
+
+    function buildKeyModal() {
+      const grid = document.getElementById("keyGrid");
+      grid.innerHTML = Array.from(traditionMap.values()).map(tr => `
+        <div class="key-item">
+          <div class="key-item-head"><span class="dot" style="background:${tr.color}"></span>${tr.label}</div>
+          <div style="color:var(--muted)">${tr.desc || ""}</div>
+        </div>
+      `).join("");
+    }
+
+    // URL Hash State (#thinker=augustine&layout=centuries)
+    function updateHash() {
+      const params = new URLSearchParams();
+      if (selectedId) params.set("thinker", selectedId);
+      if (currentLayout !== "tree") params.set("layout", currentLayout);
+      const h = params.toString();
+      history.replaceState(null, "", h ? `#${h}` : window.location.pathname);
+    }
+
+    function applyUrlHash() {
+      const h = window.location.hash.replace(/^#/, "");
+      if (!h) return;
+      const params = new URLSearchParams(h);
+      const lay = params.get("layout");
+      if (lay && ["tree", "spread", "centuries"].includes(lay)) {
+        document.querySelectorAll("[data-layout]").forEach(b => b.classList.toggle("active", b.dataset.layout === lay));
+        computeLayout(lay, true);
+        fitToScreen(true);
+      }
+      const tid = params.get("thinker");
+      if (tid && nodeMap.has(tid)) {
+        openDrawer(tid);
+        focusNode(tid, 1.1);
+      }
+    }
+
+    // Canvas Mouse & Wheel Events
+    canvas.addEventListener("mousedown", e => {
+      isDragging = true; dragMoved = false; lastMX = e.clientX; lastMY = e.clientY;
+      canvas.classList.add("dragging");
+    });
+    window.addEventListener("mousemove", e => {
+      if (isDragging) {
+        const dx = e.clientX - lastMX, dy = e.clientY - lastMY;
+        if (Math.hypot(dx, dy) > 3) dragMoved = true;
+        cam.tx += dx; cam.ty += dy; cam.x += dx; cam.y += dy;
+        lastMX = e.clientX; lastMY = e.clientY;
+        tooltip.style.display = "none";
+        return;
+      }
+      const hitN = hitTestNode(e.clientX, e.clientY);
+      hoveredId = hitN ? hitN.id : null;
+      hoveredDebate = hitN ? null : hitTestDebate(e.clientX, e.clientY);
+
+      if (hoveredDebate) {
+        const a = nodeMap.get(hoveredDebate.source), b = nodeMap.get(hoveredDebate.target);
+        tooltip.innerHTML = `<div style="font-weight:700;color:${hoveredDebate.type === 'critique' ? '#f87171' : '#4ade80'};margin-bottom:3px;">${hoveredDebate.type.toUpperCase()}: ${a.name} → ${b.name}</div>
+          <div style="font-weight:600;margin-bottom:3px;">${hoveredDebate.work}</div>
+          <div style="color:#cbd5e1">${hoveredDebate.description}</div>`;
+        tooltip.style.display = "block";
+        tooltip.style.left = Math.min(window.innerWidth - 330, e.clientX + 14) + "px";
+        tooltip.style.top = Math.min(window.innerHeight - 130, e.clientY + 14) + "px";
+        canvas.style.cursor = "pointer";
+      } else if (hitN) {
+        tooltip.style.display = "none";
+        canvas.style.cursor = "pointer";
+      } else {
+        tooltip.style.display = "none";
+        canvas.style.cursor = "grab";
+      }
+    });
+    window.addEventListener("mouseup", e => {
+      if (!isDragging) return;
+      isDragging = false;
+      canvas.classList.remove("dragging");
+      if (!dragMoved) {
+        const hitN = hitTestNode(e.clientX, e.clientY);
+        if (hitN) {
+          openDrawer(hitN.id);
+          focusNode(hitN.id, Math.max(cam.tz, 0.95));
+        }
+      }
+    });
+    canvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.14 : 0.88;
+      const nextZ = Math.min(2.6, Math.max(0.16, cam.tz * factor));
+      const wx = (e.clientX - cam.tx) / cam.tz;
+      const wy = (e.clientY - cam.ty) / cam.tz;
+      cam.tz = nextZ;
+      cam.tx = e.clientX - wx * nextZ;
+      cam.ty = e.clientY - wy * nextZ;
+    }, { passive: false });
+
+    // Minimap click-to-pan
+    mini.addEventListener("click", e => {
+      const rect = mini.getBoundingClientRect();
+      const mx = (e.clientX - rect.left) * 2;
+      const my = (e.clientY - rect.top) * 2;
+      const bw = Math.max(1, worldBounds.maxX - worldBounds.minX);
+      const bh = Math.max(1, worldBounds.maxY - worldBounds.minY);
+      const scale = Math.min((mini.width - 16) / bw, (mini.height - 16) / bh);
+      const ox = (mini.width - bw * scale) / 2 - worldBounds.minX * scale;
+      const oy = (mini.height - bh * scale) / 2 - worldBounds.minY * scale;
+      const wx = (mx - ox) / scale, wy = (my - oy) / scale;
+      cam.tx = window.innerWidth / 2 - wx * cam.tz;
+      cam.ty = window.innerHeight / 2 - wy * cam.tz;
+    });
+
+    // Toolbar Controls
+    document.querySelectorAll("[data-layout]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-layout]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        computeLayout(btn.dataset.layout, false);
+        fitToScreen(false);
+      });
+    });
+
+    document.getElementById("toggleTeachers").onclick = function() { showTeachers = !showTeachers; this.classList.toggle("toggle-on", showTeachers); };
+    document.getElementById("toggleInfluences").onclick = function() { showInfluences = !showInfluences; this.classList.toggle("toggle-on", showInfluences); };
+    document.getElementById("toggleDebates").onclick = function() { showDebates = !showDebates; this.classList.toggle("debates-on", showDebates); };
+    document.getElementById("toggleNames").onclick = function() { showNames = !showNames; this.classList.toggle("toggle-on", showNames); };
+    document.getElementById("btnFit").onclick = () => fitToScreen(false);
+    document.getElementById("drawerClose").onclick = closeDrawer;
+    document.getElementById("btnKey").onclick = () => document.getElementById("keyModal").classList.add("open");
+    document.getElementById("keyClose").onclick = () => document.getElementById("keyModal").classList.remove("open");
+    document.getElementById("keyModal").onclick = e => { if (e.target.id === "keyModal") e.target.classList.remove("open"); };
+
+    // Live Search
+    const searchInput = document.getElementById("searchInput");
+    const searchResults = document.getElementById("searchResults");
+    searchInput.addEventListener("input", () => {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) { searchResults.style.display = "none"; return; }
+      const matches = nodes.filter(n =>
+        n.name.toLowerCase().includes(q) ||
+        (n.creed_tags || "").toLowerCase().includes(q) ||
+        (n.works || "").toLowerCase().includes(q) ||
+        (n.location || "").toLowerCase().includes(q)
+      ).slice(0, 12);
+
+      if (!matches.length) {
+        searchResults.innerHTML = `<div style="padding:10px;font-size:12px;color:var(--muted)">No matching thinkers</div>`;
+      } else {
+        searchResults.innerHTML = matches.map(n => `
+          <div class="search-item" data-sid="${n.id}">
+            <div>
+              <div class="search-item-name">${n.name}</div>
+              <div class="search-item-meta">${formatDates(n)} · ${n.traditionLabel}</div>
+            </div>
+            <span class="dot" style="background:${n.color}"></span>
+          </div>
+        `).join("");
+        searchResults.querySelectorAll(".search-item").forEach(el => {
+          el.onclick = () => {
+            openDrawer(el.dataset.sid);
+            focusNode(el.dataset.sid, 1.15);
+            searchResults.style.display = "none";
+            searchInput.value = "";
+          };
+        });
+      }
+      searchResults.style.display = "block";
+    });
+    document.addEventListener("click", e => {
+      if (!e.target.closest(".search-wrap")) searchResults.style.display = "none";
+    });
+
+    // Excel / JSON Parsing & Export
+    function parseWorkbookBuffer(buf) {
+      const wb = XLSX.read(buf, { type: "array" });
+      const getSheet = name => wb.Sheets[name] ? XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: "" }) : [];
+      return {
+        traditions: EMBEDDED_DATA.traditions,
+        thinkers: getSheet("Thinkers"),
+        lineages: getSheet("Lineages"),
+        debates: getSheet("Debates"),
+        sources: getSheet("Sources")
+      };
+    }
+
+    async function handleFile(file) {
+      try {
+        if (file.name.endsWith(".json")) {
+          const txt = await file.text();
+          loadDataset(JSON.parse(txt), file.name);
+          showToast(`Loaded ${file.name}`);
+        } else {
+          const buf = await file.arrayBuffer();
+          loadDataset(parseWorkbookBuffer(buf), file.name);
+          showToast(`Loaded Excel workbook: ${file.name}`);
+        }
+      } catch (err) {
+        showToast("Error reading file: " + err.message);
+      }
+    }
+
+    document.getElementById("btnUpload").onclick = () => document.getElementById("fileInput").click();
+    document.getElementById("fileInput").onchange = e => { if (e.target.files[0]) handleFile(e.target.files[0]); };
+
+    const dropOverlay = document.getElementById("dropOverlay");
+    window.addEventListener("dragover", e => { e.preventDefault(); dropOverlay.classList.add("active"); });
+    window.addEventListener("dragleave", e => { if (e.target === dropOverlay) dropOverlay.classList.remove("active"); });
+    window.addEventListener("drop", e => {
+      e.preventDefault(); dropOverlay.classList.remove("active");
+      if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
+
+    document.getElementById("btnExportJson").onclick = () => {
+      const blob = new Blob([JSON.stringify(DATA, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "christianity.json"; a.click();
+    };
+
+    document.getElementById("btnExportXlsx").onclick = () => {
+      const wb = XLSX.utils.book_new();
+      const cleanT = DATA.thinkers.map(t => ({
+        id: t.id, name: t.name, born: t.born, died: t.died ?? "", century: t.century,
+        tradition: t.tradition, location: t.location, landmark: t.landmark ? "TRUE" : "FALSE",
+        creed_tags: t.creed_tags, summary: t.summary, works: t.works, disputed: t.disputed, sources: t.sources
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(cleanT), "Thinkers");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(DATA.lineages), "Lineages");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(DATA.debates), "Debates");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(DATA.sources), "Sources");
+      XLSX.writeFile(wb, "christianity.xlsx");
+    };
+
+    // Startup: Auto-fetch ./data/christianity.json or ./data/christianity.xlsx when hosted on GitHub Pages
+    async function boot() {
+      try {
+        const res = await fetch("./data/christianity.json", { cache: "no-store" });
+        if (res.ok) {
+          const j = await res.json();
+          loadDataset(j, "data/christianity.json");
+          render();
+          return;
+        }
+      } catch (_) {}
+      try {
+        const res = await fetch("./data/christianity.xlsx", { cache: "no-store" });
+        if (res.ok) {
+          const buf = await res.arrayBuffer();
+          loadDataset(parseWorkbookBuffer(buf), "data/christianity.xlsx");
+          render();
+          return;
+        }
+      } catch (_) {}
+      loadDataset(EMBEDDED_DATA, "Embedded");
+      render();
+    }
+    boot();
+  </script>
+</body>
+</html>
