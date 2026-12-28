@@ -36,6 +36,73 @@
 .sr-portfolio-bar a:focus-visible{outline:2px solid #d9e7b7;outline-offset:4px}
 @media(max-width:640px){.sr-portfolio-bar{padding:12px 16px;gap:8px 12px}.sr-portfolio-bar .sr-portfolio-nav{justify-content:flex-start;gap:6px 11px}.sr-portfolio-bar .sr-portfolio-nav a{white-space:normal}}
 </style>
+
+<style id="christ-light-palette">
+/* Warm editorial surfaces, shared with the Public Sociology portfolio. */
+:root{color-scheme:light;--bg:#f6f4ed;--panel:#fffdf8;--panel-2:#edf0e7;--border:#d2d8ce;--text:#182a2e;--muted:#596966;--accent:#1d534b;--amber:#956016;--cyan:#176f80;--red:#a63e34;--green:#286448}
+a{color:#1d534b}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline-color:#a85d32}
+.app-header{background:#fffdf8;border-color:#d2d8ce}
+.heading-row h1{color:#182a2e}
+.app-tabs button{color:#596966}
+.app-tabs button:hover{background:#edf0e7;color:#1d534b}
+.app-tabs button.active{color:#1d534b;border-bottom-color:#1d534b;background:#edf0e7}
+.toolbar{background:#edf0e7;border-color:#d2d8ce}
+.control{color:#425a54}
+.control select,.search-input{background:#fffdf8;color:#182a2e;border-color:#aebdb3}
+.btn{background:#fffdf8;color:#23423d;border-color:#aebdb3}
+.btn:hover{background:#e4ebda;border-color:#819a88}
+.btn.active,.btn.toggle-on{border-color:#63887c;background:#dce9df;color:#1d534b}
+.btn.debates-on{border-color:#b15b50;color:#963f34;background:#f8e5e1}
+.btn[aria-pressed="true"]{font-weight:650}
+.search-results,.popover{background:#fffdf8;border-color:#aebdb3;box-shadow:0 10px 28px #182a2e20}
+.search-item{background:#fffdf8;color:#182a2e;border-bottom-color:#d9dcd2}
+.search-item:hover,.search-item:focus-visible{background:#e8eddb}
+.search-item-meta{color:#596966}
+.scopebar{background:#fffdf8;border-color:#d2d8ce;color:#425a54}
+.scopebar strong{color:#1d534b}
+.scopebar .hint{color:#596966}
+.graph-viewport{scrollbar-color:#a0afa1 #eaece2;background:radial-gradient(#cbd3c5 .7px,transparent .8px) center/22px 22px,#f6f4ed}
+.graph-group h2{color:#425a54}
+.graph-group h2::after{background:#c7d1c1}
+.graph-card{background:#fffdf8;color:#182a2e;border-color:#d2d8ce;border-left-color:var(--node-color);box-shadow:0 2px 7px #182a2e0b}
+.graph-card:hover,.graph-card:focus-visible{background:#edf3e8;border-color:#7b9b8b;border-left-color:var(--node-color)}
+.graph-card.selected{background:#e5eddf;outline:2px solid #1d534b;border-color:#1d534b;border-left-color:var(--node-color)}
+.graph-card.related{background:#f2f6ee;border-color:#789c91;border-left-color:var(--node-color)}
+.graph-card.faded{opacity:.65}
+.graph-card .date{color:#596966}
+.graph-card .topic{color:#53645e}
+.graph-card .indicator{color:#956016}
+.graph-card .count{color:#176f80}
+.drawer{background:#fffdf8;border-color:#b6c3b6;box-shadow:-5px 0 20px #182a2e0b}
+.drawer-header{background:#edf0e7;border-color:#d2d8ce}
+.drawer-dates,.evidence{color:#596966}
+.drawer-close{background:#fffdf8;border-color:#aebdb3;color:#182a2e}
+.drawer-close:hover{background:#e4ebda}
+.sec-label{color:#425a54}
+.tag{background:#edf0e7;border-color:#d2d8ce;color:#425a54}
+.disputed-box{background:#faf0dc;border-color:#d9bd83;color:#735017}
+.disputed-box strong{color:#805317}
+.rel-card,.debate-card{background:#f6f4ed;border-color:#d2d8ce}
+.link-chip{background:#fffdf8;color:#1d534b;border-color:#aebdb3}
+.evidence.pending{color:#875711}
+.source-item{color:#596966}
+.chain-box{background:#e8f1eb;border-color:#a8bfb1}
+.chain-step{color:#182a2e}
+.chain-step.current{background:#d1e2d5}
+.chain-step:hover{background:#dce9df}
+.research{background:#f6f4ed}
+.research p,.research-card small{color:#596966}
+.research input,.research select{background:#fffdf8;color:#182a2e;border-color:#aebdb3}
+.research-card{background:#fffdf8;border-color:#d2d8ce;box-shadow:0 2px 7px #182a2e0b}
+#geoMap{background:#e5eef0;border-color:#bacbc9}
+.modal-backdrop{background:#182a2e77}
+.modal{background:#fffdf8;border-color:#aebdb3;box-shadow:0 12px 40px #182a2e25}
+.key-item{background:#edf0e7;border-color:#d2d8ce}
+.drop-overlay{background:#f6f4edf5;border-color:#1d534b;color:#182a2e}
+.toast{background:#243b3b;color:#fff;border-color:#54756c}
+@media(max-width:640px){.drawer.open{border-top-color:#aebdb3}}
+</style>
 </head>
 <body>
   <div class="sr-portfolio-bar" aria-label="Syed Raza website network"><a class="sr-portfolio-wordmark" href="https://syedraza.com/">Syed Raza</a><nav class="sr-portfolio-nav" aria-label="Public sociology projects"><a href="https://syedraza.com/public-sociology.html">Public Sociology</a><a href="https://st.syedraza.com/">Sociological Theory</a><a href="https://atlas.syedraza.com/">Networks of Knowledge</a><a href="https://islam.syedraza.com/">Constellations of Islam</a><a href="https://shia.syedraza.com/">Shia Islam</a><a href="https://christ.syedraza.com/" aria-current="page">Constellations of Christianities</a></nav></div>
@@ -87,7 +154,7 @@
       </p>
       <div class="key-grid" id="keyGrid"></div>
       <div class="sec-label">Edge Encoding</div>
-      <div style="font-size:12.5px; color:#cbd5e1; line-height:1.6; margin-bottom:16px;">
+      <div style="font-size:12.5px; color:var(--muted); line-height:1.6; margin-bottom:16px;">
         • <strong>Solid line:</strong> Teacher or personal mentorship (including disputed reports only when labelled)<br/>
         • <strong>Dotted line:</strong> Textual reception, translation, or influence<br/>
         • <strong>Purple dash:</strong> Collaboration, correspondence, institutional affinity or other ties<br/>
@@ -286,8 +353,8 @@
         const dx=x2-x1,dy=y2-y1;
         if(Math.abs(dy)<=Math.min(a.h,b.h)*.65){x1=dx>0?a.x+a.w:a.x;x2=dx>0?b.x:b.x+b.w;y1=a.y+a.h/2;y2=b.y+b.h/2;}
         else{y1=dy>0?a.y+a.h:a.y;y2=dy>0?b.y:b.y+b.h;}
-        ctx.save();ctx.globalAlpha=(direct||chain)?0.98:debate?0.65:0.45;ctx.lineWidth=direct||chain?2.2:1.25;
-        ctx.strokeStyle=chain?"#efd28a":direct?(e.target===selectedId?"#e6b76b":"#78d6d4"):debate?(e.type==="critique"?"#e7847a":"#82bc92"):isLead(e)?"#8998a0":teacherTypes.has(e.type)?"#d1b674":textTypes.has(e.type)?"#78b5cb":"#be9acb";
+        ctx.save();ctx.globalAlpha=(direct||chain)?0.98:debate?0.75:0.65;ctx.lineWidth=direct||chain?2.2:1.25;
+        ctx.strokeStyle=chain?"#956016":direct?(e.target===selectedId?"#956016":"#176f80"):debate?(e.type==="critique"?"#a63e34":"#286448"):isLead(e)?"#697979":teacherTypes.has(e.type)?"#956016":textTypes.has(e.type)?"#176f80":"#76518b";
         ctx.setLineDash(debate?[6,4]:isLead(e)?[2,5]:textTypes.has(e.type)?[4,4]:teacherTypes.has(e.type)?[]:[8,4]);ctx.beginPath();ctx.moveTo(x1,y1);
         if(Math.abs(dy)<30){const mid=(x1+x2)/2;ctx.bezierCurveTo(mid,y1,mid,y2,x2,y2)}else{let mid=(y1+y2)/2;ctx.bezierCurveTo(x1,mid,x2,mid,x2,y2)}ctx.stroke();
         if(direct||chain){const ang=Math.atan2(y2-y1,x2-x1),len=5;ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-len*Math.cos(ang-.5),y2-len*Math.sin(ang-.5));ctx.lineTo(x2-len*Math.cos(ang+.5),y2-len*Math.sin(ang+.5));ctx.closePath();ctx.fill();}
@@ -328,7 +395,7 @@
       updateHash();
 
       document.getElementById("dName").textContent = n.name;
-      document.getElementById("dDates").innerHTML = `<span style="color:${esc(n.color)};font-weight:600">${esc(n.traditionLabel)}</span> · ${esc(formatDates(n))} · ${esc(n.location || "")}`;
+      document.getElementById("dDates").innerHTML = `<span style="color:var(--text);border-left:4px solid ${esc(n.color)};padding-left:5px;font-weight:600">${esc(n.traditionLabel)}</span> · ${esc(formatDates(n))} · ${esc(n.location || "")}`;
 
       const tags = (n.creed_tags || "").split(";").map(s => s.trim()).filter(Boolean);
       const works = (n.works || "").split(";").map(s => s.trim()).filter(Boolean);
@@ -351,7 +418,7 @@
       </div>`;
 
       if (works.length) {
-        html += `<div><div class="sec-label">Major Works</div><div class="tag-row">${works.map(w => `<span class="tag" style="color:#e2e8f0;background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.25)">${esc(w)}</span>`).join("")}</div></div>`;
+        html += `<div><div class="sec-label">Major Works</div><div class="tag-row">${works.map(w => `<span class="tag" style="color:#176f80;background:#e6f0f3;border-color:#b6d0d8">${esc(w)}</span>`).join("")}</div></div>`;
       }
 
       if (n.parents.length) {
@@ -374,13 +441,13 @@
           const role = d.type === "critique" ? (d.source === n.id ? `Critiqued ${other.name}` : `Critiqued by ${other.name}`) : (d.source === n.id ? `Defended/Synthesized ${other.name}` : `Defended by ${other.name}`);
           return `<div class="debate-card ${d.type}">
             <div style="font-weight:600;margin-bottom:2px;">${role} · <span style="color:var(--muted)">${d.work}</span></div>
-            <div style="color:#cbd5e1">${esc(d.description)}</div><div class="evidence">${esc(d.citation||d.work||"No citation supplied")}</div>
+            <div style="color:var(--muted)">${esc(d.description)}</div><div class="evidence">${esc(d.citation||d.work||"No citation supplied")}</div>
           </div>`;
         }).join("")}</div>`;
       }
 
       if (srcIds.length) {
-        html += `<div><div class="sec-label">Bibliographic research leads</div>${srcIds.map(sid => `<div class="source-item">[${sid}] ${esc(sourceMap.get(sid) || sid)} ${sourceLinks.has(sid)?`<a href="${esc(sourceLinks.get(sid))}" target="_blank" rel="noopener" style="color:#7dd3fc">Open source</a>`:""}</div>`).join("")}</div>`;
+        html += `<div><div class="sec-label">Bibliographic research leads</div>${srcIds.map(sid => `<div class="source-item">[${sid}] ${esc(sourceMap.get(sid) || sid)} ${sourceLinks.has(sid)?`<a href="${esc(sourceLinks.get(sid))}" target="_blank" rel="noopener" style="color:#176f80">Open source</a>`:""}</div>`).join("")}</div>`;
       }
 
       const related=(DATA.context||[]).filter(e=>Math.abs(e.year-(n.died||n.born+40))<50).slice(0,5);
@@ -424,7 +491,7 @@
           const cn = nodeMap.get(cid);
           return `<button class="chain-step ${idx === chainStepIdx ? "current" : ""}" data-cidx="${idx}">
             <span class="dot" style="background:${cn.color}"></span>
-            <span>${idx + 1}. ${esc(cn.name)}${idx>0?`<small style="display:block;color:#94a3b8">${esc((cn.parents.find(p=>p.id===activeChain[idx-1]&&transmissionTypes.has(p.type)&&!isLead(p))||{}).type||"")}</small>`:""}</span>
+            <span>${idx + 1}. ${esc(cn.name)}${idx>0?`<small style="display:block;color:var(--muted)">${esc((cn.parents.find(p=>p.id===activeChain[idx-1]&&transmissionTypes.has(p.type)&&!isLead(p))||{}).type||"")}</small>`:""}</span>
             <span style="margin-left:auto;color:var(--muted);font-size:11px">${cn.century}c</span>
           </button>`;
         }).join("")}
@@ -705,10 +772,10 @@
       function records(n){if(Array.isArray(n.places))return n.places;if(typeof n.places==="string")return n.places.split(" / ");return [];}
       function detail(){const found=points.find(p=>p.name===location.value),box=document.getElementById("geoDetails");box.innerHTML=found?`<article class="research-card"><h3>${esc(found.name)} · ${found.people.length} profile(s)</h3><p>${esc(found.precision)}</p><div style="display:flex;gap:6px;flex-wrap:wrap">${found.people.sort((a,b)=>a.born-b.born).map(profileButton).join("")}</div></article>`:"<p>Choose a place on the map or from the selector.</p>";}
       function draw(){const subset=nodes.filter(n=>(!ce.value||n.century===Number(ce.value))&&(!tr.value||n.tradition===tr.value)),old=location.value;points=(DATA.places||[]).map(p=>({...p,people:subset.filter(n=>records(n).includes(p.name))})).filter(p=>p.people.length);
-        g.clearRect(0,0,W,H);g.fillStyle="#122035";g.fillRect(0,0,W,H);
-        g.lineWidth=1;g.strokeStyle="#273c51";for(let lon=-150;lon<=150;lon+=30){let [x]=project(lon,0);g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let lat=-60;lat<=60;lat+=30){let [,y]=project(0,lat);g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
-        outlines.forEach(poly=>{g.beginPath();poly.forEach(([lon,lat],i)=>{let [x,y]=project(lon,lat);i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();g.fillStyle="#263b45";g.fill();g.strokeStyle="#49606a";g.stroke()});
-        points.sort((a,b)=>b.people.length-a.people.length).forEach(p=>{const [x,y]=project(+p.lon,+p.lat);p.x=x;p.y=y;p.r=Math.min(13,3+Math.sqrt(p.people.length)*1.8);g.beginPath();g.arc(x,y,p.r,0,Math.PI*2);g.fillStyle="rgba(56,189,248,.65)";g.fill();g.strokeStyle="#b7e5ff";g.stroke();});
+        g.clearRect(0,0,W,H);g.fillStyle="#e5eef0";g.fillRect(0,0,W,H);
+        g.lineWidth=1;g.strokeStyle="#c6d6d8";for(let lon=-150;lon<=150;lon+=30){let [x]=project(lon,0);g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let lat=-60;lat<=60;lat+=30){let [,y]=project(0,lat);g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+        outlines.forEach(poly=>{g.beginPath();poly.forEach(([lon,lat],i)=>{let [x,y]=project(lon,lat);i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();g.fillStyle="#e8e8d6";g.fill();g.strokeStyle="#a0b4aa";g.stroke()});
+        points.sort((a,b)=>b.people.length-a.people.length).forEach(p=>{const [x,y]=project(+p.lon,+p.lat);p.x=x;p.y=y;p.r=Math.min(13,3+Math.sqrt(p.people.length)*1.8);g.beginPath();g.arc(x,y,p.r,0,Math.PI*2);g.fillStyle="rgba(29,83,75,.65)";g.fill();g.strokeStyle="#235a52";g.stroke();});
         location.innerHTML='<option value="">Select a place</option>';points.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(p=>{let o=document.createElement("option");o.value=p.name;o.textContent=p.name+" ("+p.people.length+")";location.append(o)});if(points.some(p=>p.name===old))location.value=old;
         document.getElementById("geoStats").textContent=points.length+" plotted places · "+subset.filter(n=>records(n).length).length+" of "+subset.length+" profiles have mapped locations. Coastlines are schematic and modern political borders are omitted.";detail();
       }
