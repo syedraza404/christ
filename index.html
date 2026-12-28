@@ -12,296 +12,48 @@
   <meta property="og:type" content="website" />
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
-    :root {
-      --bg: #0b0f17;
-      --panel: #111827;
-      --panel-2: #172033;
-      --border: #243047;
-      --text: #e5edf8;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --amber: #f59e0b;
-      --cyan: #22d3ee;
-      --red: #f87171;
-      --green: #4ade80;
-    }
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background: var(--bg); color: var(--text);
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
-    canvas#board {
-      display: block; width: 100vw; height: 100vh; cursor: grab;
-    }
-    canvas#board.dragging { cursor: grabbing; }
-
-    /* Top Toolbar */
-    .topbar {
-      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 20;
-      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-      pointer-events: none;
-    }
-    .bar-group {
-      pointer-events: auto;
-      display: flex; align-items: center; gap: 6px;
-      background: rgba(17, 24, 39, 0.92);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(10px);
-      border-radius: 10px;
-      padding: 6px 10px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
-    }
-    .brand {
-      display: flex; flex-direction: column; line-height: 1.15; padding-right: 6px;
-    }
-    .brand-title { font-weight: 700; font-size: 14px; letter-spacing: -0.01em; color: #f8fafc; }
-    .brand-sub { font-size: 11px; color: var(--muted); }
-    .brand-sub a { color: var(--accent); text-decoration: none; }
-    .brand-sub a:hover { text-decoration: underline; }
-
-    .btn {
-      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
-      border-radius: 7px; padding: 6px 10px; font-size: 12px; font-weight: 500;
-      cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
-    }
-    .btn:hover { background: #1f2b44; border-color: #3b4d70; }
-    .btn.active { background: #1d4ed8; border-color: #3b82f6; color: #fff; }
-    .btn.toggle-on { background: rgba(56, 189, 248, 0.18); border-color: var(--accent); color: #e0f2fe; }
-    .btn.debates-on { background: rgba(248, 113, 113, 0.18); border-color: var(--red); color: #fee2e2; }
-
-    .search-wrap { position: relative; }
-    .search-input {
-      background: #0d1424; border: 1px solid var(--border); color: var(--text);
-      border-radius: 7px; padding: 6px 10px; font-size: 12px; width: 210px; outline: none;
-    }
-    .search-input:focus { border-color: var(--accent); }
-    .search-results {
-      position: absolute; top: 34px; left: 0; width: 280px; max-height: 300px; overflow-y: auto;
-      background: var(--panel); border: 1px solid var(--border); border-radius: 9px;
-      box-shadow: 0 12px 28px rgba(0,0,0,0.55); display: none; z-index: 40;
-    }
-    .search-item {
-      padding: 8px 10px; cursor: pointer; border-bottom: 1px solid rgba(36,48,71,0.5);
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    }
-    .search-item:hover { background: var(--panel-2); }
-    .search-item-name { font-size: 12.5px; font-weight: 600; }
-    .search-item-meta { font-size: 11px; color: var(--muted); }
-    .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-
-    /* Bottom Legend Bar */
-    .legend-bar {
-      position: fixed; bottom: 12px; left: 12px; right: 205px; z-index: 15;
-      display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none;
-    }
-    .pill {
-      pointer-events: auto;
-      display: inline-flex; align-items: center; gap: 6px;
-      background: rgba(17, 24, 39, 0.9); border: 1px solid var(--border);
-      padding: 5px 9px; border-radius: 999px; font-size: 11.5px; color: var(--text);
-      cursor: pointer; transition: all 0.15s ease;
-    }
-    .pill:hover { border-color: #475569; }
-    .pill.dimmed { opacity: 0.35; }
-    .pill.selected { border-color: #fff; background: #1e293b; }
-
-    /* Minimap */
-    .minimap-wrap {
-      position: fixed; bottom: 12px; right: 12px; z-index: 15;
-      background: rgba(11, 15, 23, 0.92); border: 1px solid var(--border);
-      border-radius: 10px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
-    }
-    canvas#minimap { display: block; width: 176px; height: 110px; border-radius: 6px; cursor: pointer; }
-    .minimap-meta {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-top: 4px; font-size: 10.5px; color: var(--muted);
-    }
-
-    /* Slide-over Detail Drawer */
-    .drawer {
-      position: fixed; top: 0; right: -440px; width: 420px; max-width: 94vw; height: 100vh;
-      background: rgba(15, 22, 36, 0.97); border-left: 1px solid var(--border);
-      backdrop-filter: blur(14px); z-index: 35; transition: right 0.24s cubic-bezier(.22,1,.36,1);
-      display: flex; flex-direction: column; box-shadow: -12px 0 36px rgba(0,0,0,0.6);
-    }
-    .drawer.open { right: 0; }
-    .drawer-header {
-      padding: 16px 18px 12px; border-bottom: 1px solid var(--border);
-      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
-    }
-    .drawer-title { font-size: 20px; font-weight: 700; margin: 0 0 4px; color: #f8fafc; }
-    .drawer-dates { font-size: 12.5px; color: var(--muted); }
-    .drawer-close {
-      background: transparent; border: 1px solid var(--border); color: var(--muted);
-      border-radius: 7px; width: 30px; height: 30px; font-size: 16px; cursor: pointer;
-    }
-    .drawer-close:hover { color: #fff; border-color: #64748b; }
-    .drawer-body {
-      padding: 16px 18px 28px; overflow-y: auto; flex: 1;
-      display: flex; flex-direction: column; gap: 16px;
-    }
-    .tag-row { display: flex; flex-wrap: wrap; gap: 6px; }
-    .tag {
-      font-size: 11px; padding: 3px 8px; border-radius: 999px;
-      background: rgba(148, 163, 184, 0.14); border: 1px solid rgba(148, 163, 184, 0.25);
-      color: #cbd5e1;
-    }
-    .sec-label {
-      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
-      color: var(--muted); margin-bottom: 6px;
-    }
-    .drawer-summary { font-size: 13.5px; line-height: 1.55; color: #dce5f2; margin: 0; }
-    .disputed-box {
-      background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35);
-      border-radius: 9px; padding: 10px 12px; font-size: 12.5px; line-height: 1.5; color: #fde68a;
-    }
-    .disputed-box strong { display: block; margin-bottom: 3px; color: #fbbf24; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; }
-    .link-chip {
-      display: inline-flex; align-items: center; gap: 6px;
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px;
-      padding: 5px 9px; font-size: 12px; color: var(--text); cursor: pointer; margin: 0 5px 6px 0;
-    }
-    .link-chip:hover { border-color: var(--accent); background: #1e2d47; }
-    .link-chip.up { border-left: 3px solid var(--amber); }
-    .link-chip.down { border-left: 3px solid var(--cyan); }
-    .debate-card {
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
-      padding: 9px 11px; margin-bottom: 7px; font-size: 12.5px; line-height: 1.45;
-    }
-    .debate-card.critique { border-left: 3px solid var(--red); }
-    .debate-card.defense { border-left: 3px solid var(--green); }
-    .chain-box {
-      background: rgba(34, 211, 238, 0.08); border: 1px solid rgba(34, 211, 238, 0.3);
-      border-radius: 9px; padding: 11px 12px;
-    }
-    .chain-step {
-      display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px;
-      cursor: pointer; font-size: 12.5px;
-    }
-    .chain-step:hover { background: rgba(255,255,255,0.06); }
-    .chain-step.current { background: rgba(56, 189, 248, 0.2); font-weight: 600; }
-    .source-item { font-size: 11.5px; color: var(--muted); line-height: 1.45; margin-bottom: 5px; }
-
-    /* Tooltip */
-    .tooltip {
-      position: fixed; pointer-events: none; z-index: 50; display: none;
-      max-width: 310px; background: rgba(11, 15, 23, 0.96); border: 1px solid var(--border);
-      border-radius: 8px; padding: 9px 11px; font-size: 12px; line-height: 1.45;
-      box-shadow: 0 10px 26px rgba(0,0,0,0.6);
-    }
-
-    /* Key & Export Modal */
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.68); z-index: 60;
-      display: none; align-items: center; justify-content: center; padding: 16px;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-      width: 640px; max-width: 100%; max-height: 88vh; overflow-y: auto;
-      padding: 20px 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.7);
-    }
-    .modal h2 { margin: 0 0 10px; font-size: 18px; }
-    .key-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin: 12px 0 18px; }
-    .key-item {
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px;
-      font-size: 12px; line-height: 1.4;
-    }
-    .key-item-head { display: flex; align-items: center; gap: 7px; font-weight: 600; margin-bottom: 4px; }
-
-    /* Drag-and-drop overlay */
-    .drop-overlay {
-      position: fixed; inset: 0; z-index: 80; display: none;
-      background: rgba(11, 15, 23, 0.85); border: 3px dashed var(--accent);
-      align-items: center; justify-content: center; flex-direction: column; gap: 8px;
-      font-size: 20px; font-weight: 700; color: #e0f2fe;
-    }
-    .drop-overlay.active { display: flex; }
-
-    /* Toast */
-    .toast {
-      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
-      background: #1e293b; border: 1px solid var(--accent); color: #f8fafc;
-      padding: 8px 14px; border-radius: 8px; font-size: 12.5px; z-index: 90;
-      opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
-    }
-    .toast.show { opacity: 1; }
-
-    .portfolio{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;gap:16px;padding:9px 14px;background:#182a2e;color:#fff;overflow-x:auto;white-space:nowrap;font-size:12px;scrollbar-width:thin}
-    .portfolio a{color:#cddad5;text-decoration:none}.portfolio a:first-child{font-family:Georgia,serif;font-size:19px;color:white}.portfolio a[aria-current=page]{font-weight:700;color:#f2f6df}.portfolio a:hover{text-decoration:underline}
-    .topbar{top:52px;max-height:42vh;overflow:visible}.bar-group{flex-wrap:wrap}
-    canvas#board{touch-action:none;outline:none}.btn:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #7dd3fc;outline-offset:3px}
-    .search-results{max-width:86vw;max-height:44vh}.search-item{width:100%;background:none;color:inherit;text-align:left;border:0;border-bottom:1px solid #243047;font:inherit}
-    .legend-bar{max-height:90px;overflow:auto;pointer-events:auto;align-content:start}.pill{border:1px solid var(--border);font:inherit;font-size:11px}
-    .drawer{top:44px;height:calc(100dvh - 44px);max-width:100vw}.drawer-body{padding-bottom:38px}
-    .rel-card{background:#172033;border:1px solid #243047;border-radius:9px;padding:10px;margin-bottom:8px;font-size:12px;line-height:1.5}
-    .rel-card button{display:block;text-align:left;margin-bottom:5px}.evidence{font-size:11px;color:#a8bacf;margin:5px 0}.evidence.pending{color:#fbbf24}
-    .research{position:fixed;inset:44px 0 0;display:none;background:#0b0f17;z-index:40;overflow:auto;padding:20px max(16px,calc((100vw - 1100px)/2)) 40px}.research.open{display:block}
-    .research-head{display:flex;align-items:start;justify-content:space-between;gap:16px;margin-bottom:16px}.research-head h2{margin:0;font:700 25px Georgia,serif}.research p{font-size:13px;color:#b9c7d8;line-height:1.6}
-    .research-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:15px}.research select,.research input{background:#172033;color:#e5edf8;border:1px solid #334155;border-radius:6px;padding:8px;max-width:100%}
-    .research-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px}
-    .research-card{background:#111827;border:1px solid #243047;border-radius:10px;padding:14px;line-height:1.5}.research-card h3{font-size:16px;margin:4px 0 6px}.research-card p{margin:6px 0;color:#cbd5e1}.research-card small{color:#a8bacf}
-    #geoMap{width:100%;height:auto;display:block;background:#101c2b;border:1px solid #334155;border-radius:9px;cursor:crosshair}
-    .map-legend{color:#a8bacf;font-size:12px}.geo-list{max-height:45vh;overflow:auto}
-    .chain-step{width:100%;background:transparent;color:#e5edf8;border:0;text-align:left}
-    .legend-bar::-webkit-scrollbar{width:5px}.mobile-hint{font-size:11px;color:#a8bacf}
-    @media(max-width:720px){.portfolio{padding:8px;gap:12px}.portfolio a:first-child{font-size:16px}.topbar{top:48px;left:6px;right:6px;gap:4px;max-height:40vh}.bar-group{padding:4px 6px;gap:4px}.brand-title{font-size:13px}.btn{padding:6px;font-size:11px}.search-input{width:min(70vw,225px)}.legend-bar{bottom:7px;left:6px;right:6px;max-height:59px;gap:3px}.minimap-wrap{display:none}.drawer{width:100vw;top:auto;right:0;bottom:-80vh;height:min(65dvh,620px);max-width:100vw;transition:bottom .2s ease;visibility:hidden}.drawer.open{bottom:0;visibility:visible}.drawer-title{font-size:18px}.research{inset:42px 0 0;padding:16px}.research-head h2{font-size:22px}.search-results{top:32px}.topbar .bar-group:first-child{flex:1 1 100%}}
-  </style>
+:root{color-scheme:dark;--bg:#10171e;--panel:#172129;--panel-2:#20303a;--border:#33444e;--text:#edf0eb;--muted:#a7b7bd;--accent:#d5b86c;--amber:#e5b964;--cyan:#78d6d4;--red:#ec8b80;--green:#82bc92;--card-width:190px;--card-font:14px}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}button,input,select{font:inherit}a{color:#b9d9df}button,select{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid #e6c77a;outline-offset:2px}
+.portfolio{flex:none;display:flex;gap:15px;align-items:center;overflow-x:auto;white-space:nowrap;padding:6px 14px;background:#182a2e;scrollbar-width:thin;font-size:11px}.portfolio a{color:#cbd9d4;text-decoration:none}.portfolio a:first-child{font:17px Georgia,serif;color:#fff}.portfolio a[aria-current=page]{font-weight:700;color:#f3edcc}
+.app-header{flex:none;border-bottom:1px solid var(--border);background:#172129}.heading-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px 7px;flex-wrap:wrap}.heading-row h1{font:600 clamp(17px,2.15vw,25px)/1.2 Georgia,serif;margin:0;color:#f4ebd8}.heading-row small{color:var(--muted);font-size:11px;white-space:nowrap}.app-tabs{display:flex;align-items:center;gap:1px;padding:0 12px;overflow-x:auto;scrollbar-width:thin;white-space:nowrap}.app-tabs button{background:transparent;color:#b8c7ca;border:0;border-bottom:2px solid transparent;border-radius:0;padding:7px 11px;font-weight:600;font-size:12px}.app-tabs button.active{color:#f0d388;border-bottom-color:#e4c475}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:#131d24;border-bottom:1px solid var(--border);flex:none}.control{display:flex;align-items:center;gap:5px;font-size:11px;color:#aebcc2;white-space:nowrap}.control select,.search-input{min-width:0;max-width:220px;border:1px solid #40525d;background:#202e38;color:#edf0eb;border-radius:5px;padding:6px 9px;font-size:12px}.search-input{width:clamp(120px,18vw,230px);max-width:100%}.btn{background:#22323c;color:var(--text);border:1px solid #3a4d57;border-radius:5px;padding:6px 9px;font-size:12px;font-weight:500;white-space:nowrap}.btn:hover{background:#304653}.btn.active,.btn.toggle-on{border-color:#bda66a;background:#39443d;color:#f4e8c2}.btn.debates-on{border-color:#e58c7c;color:#f0b1a6}.zoom-group{display:flex;gap:3px;margin-left:auto;align-items:center}.zoom-group .btn{min-width:28px;padding:4px 7px}.zoom-group small{font-size:10px;color:var(--muted)}.search-wrap{position:relative;z-index:12}.search-results{display:none;position:absolute;top:calc(100% + 6px);left:0;width:min(320px,90vw);max-height:48vh;overflow:auto;background:#1d2b35;border:1px solid #40525d;border-radius:7px;box-shadow:0 10px 28px #0008}.search-item{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;border-bottom:1px solid #364752;text-align:left;background:none;color:white;padding:9px;cursor:pointer}.search-item:hover{background:#33464f}.search-item-meta{font-size:10px;color:#b9c7cb}.search-item-name{font-weight:600;font-size:13px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
+.more-control{position:relative;z-index:11}.more-control summary{list-style:none;cursor:pointer;white-space:nowrap}.more-control summary::-webkit-details-marker{display:none}.popover{position:absolute;right:0;top:calc(100% + 6px);width:245px;max-width:88vw;border:1px solid #40525d;background:#1b2831;border-radius:7px;padding:10px;box-shadow:0 12px 30px #0008;display:flex;gap:6px;flex-wrap:wrap}.popover h3{font-size:11px;color:var(--muted);width:100%;margin:2px 0 4px}.popover button{text-align:left}
+.scopebar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 13px;flex:none;background:#111b21;border-bottom:1px solid #293a43;color:#bac8cb;font-size:11px}.scopebar strong{color:#f0e2b6;font-weight:600}.scopebar span{white-space:nowrap}.scopebar .hint{color:#92a4af}.scopebar button{padding:3px 7px;font-size:11px}
+.workspace{display:flex;flex:1;min-height:0;position:relative;overflow:hidden}.graph-area{display:flex;flex-direction:column;min-width:0;flex:1;min-height:0}.graph-viewport{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:#566d77 #152129;background:radial-gradient(#34454b 0.7px,transparent .8px) center/22px 22px,#111b21;position:relative}.graph-content{position:relative;min-width:100%;min-height:100%;padding:12px 15px 24px;isolation:isolate}.graph-content canvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:-1}.graph-group{margin:0 0 17px;position:relative}.graph-group h2{font-size:11px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;margin:0 0 10px;color:#d0c69f;display:flex;align-items:center;gap:10px}.graph-group h2::after{content:"";height:1px;background:#394a52;flex:1}.graph-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--card-width),100%),1fr));gap:20px 21px;align-items:stretch}.graph-card{min-width:0;position:relative;border:1px solid #40535b;border-left:4px solid var(--node-color);background:#1c2a32;color:#f2f3ef;text-align:left;border-radius:7px;min-height:72px;padding:8px 10px;box-shadow:0 2px 8px #0003;cursor:pointer;transition:background .15s,border-color .15s,opacity .15s}.graph-card:hover,.graph-card:focus-visible{background:#2e414a;border-color:#c4b278}.graph-card.selected{outline:2px solid #edd089;background:#354139;border-color:#edd089}.graph-card.related{border-color:#8cbec0}.graph-card.faded{opacity:.33}.graph-card strong{display:block;font-size:var(--card-font);line-height:1.25;overflow-wrap:anywhere}.graph-card .date{font-size:11px;color:#b7c8ce;display:block;margin-top:4px}.graph-card .topic{font-size:10px;color:#c3d0d3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px;line-height:1.3}.graph-card .indicator{float:right;margin-left:3px;color:#e1b864;font-size:10px}.graph-card .count{font-size:10px;color:#98c8c9;display:block;margin-top:4px}.graph-card.no-names strong{visibility:hidden}.graph-content.spread{display:flex;gap:14px;width:max-content;min-width:100%;align-items:flex-start}.graph-content.spread .graph-group{width:var(--card-width);min-width:var(--card-width)}.graph-content.spread .graph-cards{display:flex;flex-direction:column;gap:22px}.graph-content.spread .graph-card{width:100%}.graph-content.overview{max-width:none}.graph-content.overview .graph-group h2{font-size:11px}.graph-content.overview .graph-cards{grid-template-columns:repeat(auto-fill,minmax(min(116px,100%),1fr));gap:9px}.graph-content.overview .graph-card{min-height:34px;padding:5px 6px}.graph-content.overview .graph-card strong{font-size:11px}.graph-content.overview .graph-card .date,.graph-content.overview .graph-card .topic,.graph-content.overview .graph-card .count{display:none}.graph-empty{padding:28px;color:var(--muted)}
+.drawer{display:none;flex:0 0 clamp(280px,33vw,420px);min-width:0;background:#19262e;border-left:1px solid #465860;flex-direction:column;overflow:hidden}.drawer.open{display:flex}.drawer-header{flex:none;display:flex;justify-content:space-between;gap:10px;padding:13px;border-bottom:1px solid #40525c}.drawer-title{font:600 21px Georgia,serif;line-height:1.18;margin:0 0 6px}.drawer-dates,.evidence{color:#adbec3;font-size:11px;line-height:1.5}.drawer-close{background:#263943;border:1px solid #4c5e66;color:#ecf0ec;border-radius:5px;min-width:29px;height:29px;cursor:pointer}.drawer-body{padding:13px;overflow:auto;display:flex;flex-direction:column;gap:13px;min-height:0}.sec-label{color:#a4b4bb;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}.tag-row{display:flex;gap:5px;flex-wrap:wrap}.tag{font-size:11px;color:#d6e0e0;padding:3px 6px;border-radius:4px;background:#273942;border:1px solid #40545c}.drawer-summary{font-size:13px;line-height:1.55;margin:0}.disputed-box{padding:9px;background:#3d3526;border:1px solid #6d582f;color:#f0ddb0;font-size:11px;border-radius:6px}.disputed-box strong{display:block;color:#eac674;font-size:11px;margin-bottom:4px}.rel-card,.debate-card{padding:9px;border:1px solid #3a4b54;border-radius:6px;background:#202f38;font-size:12px;line-height:1.45;margin-bottom:6px}.rel-card .link-chip{margin-bottom:6px}.link-chip{background:#30424a;color:#ecf2ef;border:1px solid #566a70;border-radius:4px;padding:5px 8px;font-size:12px;white-space:normal;text-align:left}.link-chip.up{border-left:3px solid var(--amber)}.link-chip.down{border-left:3px solid var(--cyan)}.evidence.pending{color:#e4c27a}.source-item{color:#b3c4c8;font-size:11px;line-height:1.5;margin-bottom:5px}.chain-box{padding:10px;background:#203b41;border:1px solid #4a777c;border-radius:6px}.chain-step{width:100%;border:0;text-align:left;color:#edf1ed;padding:5px;background:transparent;display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer}.chain-step.current{background:#3b6266}.chain-step:hover{background:#335259}
+.research{display:none;flex:1;min-height:0;overflow:auto;padding:15px max(14px,calc((100vw - 1200px)/2)) 35px;background:#111b21}.research.open{display:block}.research-head{display:flex;justify-content:space-between;gap:14px;align-items:start;margin-bottom:12px}.research-head h2{font:600 24px Georgia,serif;margin:0}.research p{font-size:13px;color:#b6c7cb;line-height:1.6}.research-filter{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.research input,.research select{background:#1e3039;color:#edf0eb;border:1px solid #46606b;padding:6px 8px;border-radius:5px;max-width:100%}.research-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}.research-card{background:#1a2931;border:1px solid #40545e;border-radius:8px;padding:13px}.research-card h3{font-size:16px;margin:5px 0}.research-card p{margin:6px 0}.research-card small{color:#acbfc4}.geo-list{max-height:40vh;overflow:auto}#geoMap{width:100%;height:auto;display:block;background:#122231;border:1px solid #415968;border-radius:6px;cursor:crosshair}
+.modal-backdrop{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:60;padding:12px}.modal-backdrop.open{display:flex}.modal{width:650px;max-width:100%;max-height:90dvh;overflow:auto;border:1px solid #54676d;border-radius:8px;background:#1d2c35;padding:18px}.modal h2{font:600 21px Georgia,serif;margin:0}.key-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:8px;margin:12px 0}.key-item{padding:9px;background:#283b44;border:1px solid #455b64;border-radius:5px;font-size:12px}.key-item-head{display:flex;gap:7px;align-items:center;font-weight:650;margin-bottom:4px}.drop-overlay{display:none;position:fixed;inset:0;z-index:80;background:#172b35ee;border:3px dashed #bdab74;align-items:center;justify-content:center;flex-direction:column;font-size:20px}.drop-overlay.active{display:flex}.toast{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);padding:9px 14px;border:1px solid #ad9a62;background:#243741;color:#fff;border-radius:6px;font-size:12px;opacity:0;pointer-events:none;z-index:90}.toast.show{opacity:1}
+@media(max-width:850px){.heading-row{padding:7px 10px}.toolbar{padding:6px 9px;gap:6px}.control{font-size:10px}.control select{max-width:170px}.zoom-group{margin-left:0}.scopebar .hint{display:none}.graph-content{padding:10px}.graph-cards{gap:17px 14px}}
+@media(max-width:640px){.portfolio{gap:11px;padding:5px 8px}.portfolio a:first-child{font-size:14px}.heading-row h1{font-size:18px}.heading-row small{font-size:10px}.app-tabs{padding:0 7px}.app-tabs button{font-size:11px;padding:6px 9px}.toolbar{gap:5px;align-items:center}.control select{max-width:150px;font-size:11px;padding:5px}.control .label{display:none}.search-wrap{flex:1;min-width:112px}.search-input{width:100%}.btn{font-size:11px;padding:5px 7px}.zoom-group{display:none}.scopebar{padding:5px 9px}.scopebar .hint{display:none}.graph-cards{grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr));gap:15px 10px}.graph-card{padding:7px 8px;min-height:62px}.graph-card strong{font-size:13px}.graph-card .topic{font-size:10px}.drawer.open{position:absolute;z-index:15;bottom:0;left:0;right:0;height:min(65dvh,100%);border-top:1px solid #60757c;border-left:0}.drawer-title{font-size:19px}.research{padding:12px}.popover{right:0}.research-head h2{font-size:20px}}
+</style>
 </head>
 <body>
   <nav class="portfolio" aria-label="Public Sociology projects"><a href="https://syedraza.com/">Syed Raza</a><a href="https://syedraza.com/public-sociology.html">Public Sociology</a><a href="https://st.syedraza.com/">Sociological Theory</a><a href="https://atlas.syedraza.com/">Networks of Knowledge</a><a href="https://islam.syedraza.com/">Constellations of Islam</a><a href="https://shia.syedraza.com/">Shia Islam</a><a href="https://christ.syedraza.com/" aria-current="page">Constellations of Christianities</a></nav>
-  <canvas id="board" tabindex="0" aria-label="Interactive intellectual network. Use arrow keys to pan, plus and minus to zoom, F to fit, slash to search. Use Browse for a keyboard-accessible directory."></canvas>
 
-  <div class="topbar">
-    <div class="bar-group">
-      <div class="brand">
-        <span class="brand-title">The Constellations of Christianities</span>
-        <span class="brand-sub"><a href="https://atlas.syedraza.com" target="_blank" rel="noopener">Networks of Knowledge</a> · <span id="statBadge">Loading...</span></span>
+  <header class="app-header">
+    <div class="heading-row"><h1>The Constellations of Christianities</h1><small id="statBadge">Loading atlas…</small></div>
+    <nav class="app-tabs" aria-label="Explore the atlas">
+      <button class="active" id="btnNetwork">Network</button><button id="btnGeo">Geography</button><button id="btnContext">Institutions &amp; history</button><button id="btnControversies">Controversies</button><button id="btnBrowse">Directory</button>
+    </nav>
+  </header>
+  <div class="toolbar" id="networkToolbar">
+    <label class="control"><span class="label">Period</span><select id="periodSelect" aria-label="Historical period">
+      <option value="1-3" selected>1–3 c. · Origins</option><option value="4-7">4–7 c. · Councils &amp; Late Antiquity</option><option value="8-11">8–11 c. · Medieval traditions</option><option value="12-15">12–15 c. · Scholastic &amp; mystical</option><option value="16-18">16–18 c. · Reformations</option><option value="19-21">19–21 c. · Modern &amp; global</option><option value="all">All 21 centuries</option><option value="ego" hidden>Selected thinker’s network</option>
+    </select></label>
+    <label class="control"><span class="label">Tradition</span><select id="traditionSelect" aria-label="Filter by tradition"><option value="">All traditions</option></select></label>
+    <label class="control"><span class="label">Layout</span><select id="layoutSelect" aria-label="Network layout"><option value="tree">Network</option><option value="spread">Tradition lanes</option><option value="centuries">Timeline</option></select></label>
+    <div class="search-wrap"><input type="search" class="search-input" id="searchInput" placeholder="Find any thinker…" aria-label="Search all thinkers, works, topics, or places" autocomplete="off"><div class="search-results" id="searchResults"></div></div>
+    <details class="more-control"><summary class="btn">Connections ▾</summary><div class="popover"><h3>Show relationships</h3><button class="btn toggle-on" id="toggleTeachers" aria-pressed="true">Mentorship</button><button class="btn toggle-on" id="toggleInfluences" aria-pressed="true">Textual influence</button><button class="btn toggle-on" id="toggleOther" aria-pressed="true">Other ties</button><button class="btn" id="toggleProvisional" aria-pressed="false">Research leads</button><button class="btn" id="toggleDebates" aria-pressed="false">Debate arcs</button><button class="btn toggle-on" id="toggleNames" aria-pressed="true">Names</button></div></details>
+    <details class="more-control"><summary class="btn">Data &amp; key ▾</summary><div class="popover"><button class="btn" id="btnKey">Key &amp; export</button><button class="btn" id="btnUpload">Load .xlsx / .json</button><input type="file" id="fileInput" accept=".xlsx,.xls,.json" hidden></div></details>
+    <div class="zoom-group"><button class="btn" id="btnZoomOut" aria-label="Smaller cards">−</button><button class="btn" id="btnFit">Reset size</button><button class="btn" id="btnZoomIn" aria-label="Larger cards">+</button><small id="zoomReadout">100%</small></div>
+  </div>
+  <div class="scopebar" id="scopeBar"><strong id="scopeStatus">Choose a period</strong><span class="hint">Select a thinker to inspect their connections. Scroll to explore the period.</span><button class="btn" id="btnOverview" aria-pressed="false">Compact overview</button></div>
+  <main class="workspace" id="workspace">
+    <div class="graph-area">
+      <div class="graph-viewport" id="graphViewport" tabindex="0" aria-label="Scrollable intellectual network of the selected period">
+        <div class="graph-content" id="graphContent"><canvas id="board" aria-hidden="true"></canvas><div class="graph-empty">Loading the network…</div></div>
       </div>
     </div>
-
-    <div class="bar-group">
-      <button class="btn active" data-layout="tree">Tree</button>
-      <button class="btn" data-layout="spread">Spread</button>
-      <button class="btn" data-layout="centuries">Centuries</button>
-      <button class="btn" id="btnGeo">Geography</button>
-      <button class="btn" id="btnContext">Institutions &amp; history</button>
-      <button class="btn" id="btnControversies">Controversies</button>
-      <button class="btn" id="btnBrowse">Browse</button>
-    </div>
-
-    <div class="bar-group">
-      <button class="btn toggle-on" id="toggleTeachers" aria-pressed="true">Mentorship</button>
-      <button class="btn toggle-on" id="toggleInfluences" aria-pressed="true">Textual influence</button>
-      <button class="btn toggle-on" id="toggleOther" aria-pressed="true">Other ties</button><button class="btn" id="toggleProvisional" aria-pressed="false">Research leads</button><button class="btn" id="toggleDebates" aria-pressed="false">Debate arcs</button>
-      <button class="btn toggle-on" id="toggleNames">Names</button>
-    </div>
-
-    <div class="bar-group search-wrap">
-      <input type="text" class="search-input" id="searchInput" aria-label="Find a thinker by name, work, topic or location" placeholder="Search thinkers, works, tags..." autocomplete="off" />
-      <div class="search-results" id="searchResults"></div>
-    </div>
-
-    <div class="bar-group">
-      <button class="btn" id="btnFit">Fit</button><button class="btn" id="btnZoomOut" aria-label="Zoom out">−</button><button class="btn" id="btnZoomIn" aria-label="Zoom in">+</button>
-      <button class="btn" id="btnUpload">Load .xlsx / .json</button>
-      <input type="file" id="fileInput" accept=".xlsx,.xls,.json" style="display:none" />
-      <button class="btn" id="btnKey">Key &amp; Export</button>
-    </div>
-  </div>
-
-  <div class="legend-bar" id="legendBar"></div>
-
-  <div class="minimap-wrap">
-    <canvas id="minimap" width="352" height="220"></canvas>
-    <div class="minimap-meta">
-      <span id="zoomReadout">100%</span>
-      <span id="dataSourceLabel">Embedded</span>
-    </div>
-  </div>
-
   <aside class="drawer" id="drawer">
     <div class="drawer-header">
       <div>
@@ -312,8 +64,7 @@
     </div>
     <div class="drawer-body" id="drawerBody"></div>
   </aside>
-
-  <div class="tooltip" id="tooltip"></div>
+  </main>
 
   <div class="modal-backdrop" id="keyModal">
     <div class="modal">
@@ -322,7 +73,7 @@
         <button class="drawer-close" id="keyClose">&times;</button>
       </div>
       <p style="font-size:13px; color:var(--muted); margin:0 0 12px; line-height:1.5;">
-        This selective research atlas is not a comprehensive history or an ecclesiastical succession list. Categories are interpretive groupings, not definitive confessional identities. Zoom to inspect profiles. Select a thinker to highlight earlier relationships (<span style="color:var(--amber)">amber</span>) and later relationships (<span style="color:var(--cyan)">cyan</span>), or run <strong>Check Chain</strong> to trace a path through enabled, non-provisional intellectual-transmission links; gaps are reported. Drop a compatible <code>.xlsx</code> workbook onto the canvas to load up to 1,500+ thinkers.
+        This selective research atlas is not a comprehensive history or an ecclesiastical succession list. Categories are interpretive groupings, not definitive confessional identities. Choose a period and click a thinker to inspect their profile. Select a thinker to highlight earlier relationships (<span style="color:var(--amber)">amber</span>) and later relationships (<span style="color:var(--cyan)">cyan</span>), or run <strong>Check Chain</strong> to trace a path through enabled, non-provisional intellectual-transmission links; gaps are reported. Drop a compatible <code>.xlsx</code> workbook onto the canvas to load up to 1,500+ thinkers.
       </p>
       <div class="key-grid" id="keyGrid"></div>
       <div class="sec-label">Edge Encoding</div>
@@ -382,18 +133,9 @@
     let activeChain = null; // array of node IDs from root -> selected
     let chainStepIdx = -1;
 
-    // Camera & Animation
-    const cam = { x: 0, y: 0, z: 0.72, tx: 0, ty: 0, tz: 0.72 };
-    let isDragging = false, dragMoved = false, lastMX = 0, lastMY = 0;
-    let worldBounds = { minX: -1000, maxX: 1000, minY: -600, maxY: 600 };
-    let centuryBands = []; // { century, yTop, yBottom }
-
-    const canvas = document.getElementById("board");
-    const ctx = canvas.getContext("2d");
-    const mini = document.getElementById("minimap");
-    const mctx = mini.getContext("2d");
-    const tooltip = document.getElementById("tooltip");
-
+    const canvas=document.getElementById("board"),ctx=canvas.getContext("2d"),viewport=document.getElementById("graphViewport"),graphContent=document.getElementById("graphContent");
+    const periodSelect=document.getElementById("periodSelect"),traditionSelect=document.getElementById("traditionSelect"),layoutSelect=document.getElementById("layoutSelect");
+    let scope="1-3",priorScope="1-3",cardScale=1,compact=false,visibleNodes=[],egoId=null,edgeFrame=0;
     function showToast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
@@ -401,15 +143,6 @@
       clearTimeout(el._t);
       el._t = setTimeout(() => el.classList.remove("show"), 3200);
     }
-
-    function resize() {
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = window.innerWidth * dpr;
-      canvas.height = window.innerHeight * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    window.addEventListener("resize", resize);
-    resize();
 
     function loadDataset(raw, label) {
       if(!raw || !Array.isArray(raw.thinkers)||!Array.isArray(raw.lineages)||!Array.isArray(raw.debates)||!Array.isArray(raw.sources))throw Error("Dataset requires thinkers, lineages, debates, sources arrays");
@@ -458,7 +191,7 @@
       });
 
       document.getElementById("statBadge").textContent = `${nodes.length} thinkers · ${lineages.length} links`;
-      document.getElementById("dataSourceLabel").textContent = label;
+      document.getElementById("statBadge").title = label;
 
       buildLegend();
       buildKeyModal();
@@ -467,128 +200,97 @@
       applyUrlHash();
     }
 
-    function computeLayout(mode, instant = false) {
-      currentLayout = mode;
-      centuryBands = [];
-
-      if (mode === "tree") {
-        // Chronological rows grouped by century, ordered horizontally by tradition stream
-        const byCent = new Map();
-        nodes.forEach(n => {
-          if (!byCent.has(n.century)) byCent.set(n.century, []);
-          byCent.get(n.century).push(n);
-        });
-        const cents = Array.from(byCent.keys()).sort((a, b) => a - b);
-        let curY = 0;
-        const cardGapX = 210;
-        const rowGapY = 128;
-
-        cents.forEach(c => {
-          const arr = byCent.get(c).sort((a, b) => a.traditionIdx - b.traditionIdx || a.born - b.born);
-          const maxPerRow = Math.max(8, Math.ceil(Math.sqrt(arr.length * 4)));
-          const rows = Math.ceil(arr.length / maxPerRow);
-          for (let r = 0; r < rows; r++) {
-            const slice = arr.slice(r * maxPerRow, (r + 1) * maxPerRow);
-            const totalW = (slice.length - 1) * cardGapX;
-            slice.forEach((n, i) => {
-              n.tx = -totalW / 2 + i * cardGapX;
-              n.ty = curY;
-            });
-            curY += rowGapY;
-          }
-          curY += 34;
-        });
-      } else if (mode === "spread") {
-        // 8 parallel tradition columns sorted chronologically
-        const trList = Array.from(traditionMap.values()).sort((a, b) => a.index - b.index);
-        const colW = 285;
-        const totalW = (trList.length - 1) * colW;
-        const minBorn = Math.min(...nodes.map(n => n.born), 0);
-        const maxBorn = Math.max(...nodes.map(n => n.born), 2000);
-
-        trList.forEach((tr, cIdx) => {
-          const colNodes = nodes.filter(n => n.tradition === tr.id).sort((a, b) => a.born - b.born);
-          const baseX = -totalW / 2 + cIdx * colW;
-          let lastY = -99999;
-          colNodes.forEach(n => {
-            const normY = ((n.born - minBorn) / Math.max(1, maxBorn - minBorn)) * 2200;
-            const y = Math.max(normY, lastY + 110);
-            n.tx = baseX;
-            n.ty = y;
-            lastY = y;
-          });
-        });
-      } else if (mode === "centuries") {
-        // Explicit horizontal century bands comparing traditions side-by-side
-        const byCent = new Map();
-        nodes.forEach(n => {
-          if (!byCent.has(n.century)) byCent.set(n.century, []);
-          byCent.get(n.century).push(n);
-        });
-        const cents = Array.from(byCent.keys()).sort((a, b) => a - b);
-        let curY = 0;
-        const cardGapX = 205;
-        cents.forEach(c => {
-          const arr = byCent.get(c).sort((a, b) => a.traditionIdx - b.traditionIdx || a.born - b.born);
-          const yTop = curY - 46;
-          const maxPerRow = 10;
-          const rows = Math.ceil(arr.length / maxPerRow);
-          for (let r = 0; r < rows; r++) {
-            const slice = arr.slice(r * maxPerRow, (r + 1) * maxPerRow);
-            slice.forEach((n, i) => {
-              n.tx = 120 + i * cardGapX;
-              n.ty = curY;
-            });
-            curY += 116;
-          }
-          const yBottom = curY - 44;
-          centuryBands.push({ century: c, yTop, yBottom });
-          curY += 38;
-        });
+    const ranges=["1-3","4-7","8-11","12-15","16-18","19-21"];
+    const scopeFor=n=>ranges.find(r=>{const [a,b]=r.split("-").map(Number);return n.century>=a&&n.century<=b})||"all";
+    function inScope(n){
+      if(scope==="ego"){
+        let center=nodeMap.get(egoId),ids=new Set([egoId,...(activeChain||[])]);
+        if(center){center.parents.forEach(e=>ids.add(e.id));center.children.forEach(e=>ids.add(e.id));center.debates.forEach(e=>ids.add(e.source===egoId?e.target:e.source));}
+        return ids.has(n.id);
       }
-
-      if (instant) {
-        nodes.forEach(n => { n.x = n.tx; n.y = n.ty; });
+      if(scope==="all")return true;
+      const [a,b]=scope.split("-").map(Number);return n.century>=a&&n.century<=b;
+    }
+    function centuryLabel(c){const suffix=c%100>=11&&c%100<=13?"th":({1:"st",2:"nd",3:"rd"}[c%10]||"th");return c+suffix+" century";}
+    function computeLayout(mode, instant=false){
+      currentLayout=mode;layoutSelect.value=mode;
+      visibleNodes=nodes.filter(n=>inScope(n)&&(!activeTradition||n.tradition===activeTradition)).sort((a,b)=>a.century-b.century||a.born-b.born||a.name.localeCompare(b.name));
+      const ids=new Set(visibleNodes.map(n=>n.id));
+      const links=lineages.filter(e=>ids.has(e.source)&&ids.has(e.target)&&edgeVisible(e));
+      document.getElementById("scopeStatus").textContent=visibleNodes.length+" thinkers · "+links.length+" visible relationships";
+      graphContent.className="graph-content"+(mode==="spread"?" spread":"")+(compact?" overview":"");
+      graphContent.replaceChildren(canvas);
+      const groups=new Map();
+      for(const n of visibleNodes){let key=mode==="spread"?n.tradition:n.century;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(n);}
+      if(!visibleNodes.length){const e=document.createElement("div");e.className="graph-empty";e.textContent="No thinkers in this selection. Try another period or tradition.";graphContent.append(e);}
+      for(const [key,arr] of groups){
+        const section=document.createElement("section");section.className="graph-group";
+        const header=document.createElement("h2");header.textContent=(mode==="spread"?traditionMap.get(key)?.label||key:centuryLabel(key))+" · "+arr.length;section.append(header);
+        const cards=document.createElement("div");cards.className="graph-cards";section.append(cards);
+        for(const n of arr){
+          const b=document.createElement("button");b.type="button";b.className="graph-card";b.dataset.node=n.id;b.style.setProperty("--node-color",n.color);b.title=n.name+" · "+n.traditionLabel;
+          b.setAttribute("aria-label",n.name+", "+formatDates(n)+", "+n.traditionLabel);
+          const count=n.parents.length+n.children.length+n.debates.length;
+          b.innerHTML=`<strong>${esc(n.name)}</strong><span class="date">${esc(formatDates(n))} · ${esc(n.traditionLabel)}</span>${n.creed_tags?`<span class="topic">${esc(n.creed_tags.split(";").slice(0,2).join(" · "))}</span>`:""}${count?`<span class="count">${count} recorded connection${count===1?"":"s"}</span>`:""}`;
+          b.onclick=()=>{openDrawer(n.id);focusNode(n.id);};cards.append(b);
+        }
+        graphContent.append(section);
       }
-      recalcBounds();
-      updateHash();
+      refreshSelection();scheduleEdges();
+      if(instant){viewport.scrollTop=0;viewport.scrollLeft=0;}
     }
-
-    function recalcBounds() {
-      if (!nodes.length) return;
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-      nodes.forEach(n => {
-        if (n.tx < minX) minX = n.tx;
-        if (n.tx > maxX) maxX = n.tx;
-        if (n.ty < minY) minY = n.ty;
-        if (n.ty > maxY) maxY = n.ty;
-      });
-      worldBounds = { minX: minX - 240, maxX: maxX + 240, minY: minY - 160, maxY: maxY + 160 };
+    function fitToScreen(){cardScale=1;updateCardSize();compact=false;document.getElementById("btnOverview").setAttribute("aria-pressed","false");document.getElementById("btnOverview").textContent="Compact overview";computeLayout(currentLayout,true);}
+    function focusNode(id){
+      const n=nodeMap.get(id);if(!n)return;
+      let b=graphContent.querySelector(`[data-node="${CSS.escape(id)}"]`);
+      if(!b){scope=scopeFor(n);periodSelect.value=scope;activeTradition=null;traditionSelect.value="";computeLayout(currentLayout,true);b=graphContent.querySelector(`[data-node="${CSS.escape(id)}"]`);}
+      if(b){b.scrollIntoView({block:"nearest",inline:"nearest",behavior:"auto"});refreshSelection();scheduleEdges();}
     }
-
-    function fitToScreen(instant = false) {
-      const w = Math.max(1, worldBounds.maxX - worldBounds.minX);
-      const h = Math.max(1, worldBounds.maxY - worldBounds.minY);
-      const padX = window.innerWidth * 0.88;
-      const padY = Math.max(100, window.innerHeight - 220) * 0.86;
-      const z = Math.min(1.1, Math.max(0.035, Math.min(padX / w, padY / h)));
-      const cx = (worldBounds.minX + worldBounds.maxX) / 2;
-      const cy = (worldBounds.minY + worldBounds.maxY) / 2;
-      cam.tz = z;
-      cam.tx = window.innerWidth / 2 - cx * z;
-      cam.ty = window.innerHeight / 2 - cy * z + 65;
-      if (instant) { cam.x = cam.tx; cam.y = cam.ty; cam.z = cam.tz; }
+    function directNeighbors(){
+      const s=new Set(activeChain||[]);
+      const n=nodeMap.get(selectedId);if(n){s.add(n.id);n.parents.filter(edgeVisible).forEach(e=>s.add(e.id));n.children.filter(edgeVisible).forEach(e=>s.add(e.id));if(showDebates)n.debates.forEach(e=>{s.add(e.source);s.add(e.target)});}
+      return s;
     }
-
-    function focusNode(id, zoomTarget = 1.08) {
-      const n = nodeMap.get(id);
-      if (!n) return;
-      const open = document.getElementById("drawer").classList.contains("open");
-      const drawerOffset = open && window.innerWidth>720 ? -170 : 0;
-      cam.tz = Math.max(cam.tz, zoomTarget);
-      cam.tx = (window.innerWidth / 2 + drawerOffset) - n.tx * cam.tz;
-      cam.ty = (open && window.innerWidth<=720 ? window.innerHeight*.27 : window.innerHeight / 2) - n.ty * cam.tz;
+    function refreshSelection(){
+      const related=directNeighbors();
+      graphContent.querySelectorAll(".graph-card").forEach(b=>{
+        const id=b.dataset.node;b.classList.toggle("selected",id===selectedId);b.classList.toggle("related",id!==selectedId&&related.has(id));b.classList.toggle("faded",!!selectedId&&!related.has(id));b.classList.toggle("no-names",!showNames);
+        b.setAttribute("aria-pressed",String(id===selectedId));
+      });scheduleEdges();
     }
+    function scheduleEdges(){if(edgeFrame)cancelAnimationFrame(edgeFrame);edgeFrame=requestAnimationFrame(()=>{edgeFrame=0;drawEdges()})}
+    function drawEdges(){
+      if(!graphContent.isConnected||!graphContent.clientWidth||!graphContent.clientHeight)return;
+      const W=graphContent.clientWidth,H=graphContent.clientHeight;
+      // Limit raster buffer size while preserving CSS dimensions on long, fully expanded networks.
+      const ratio=Math.min(window.devicePixelRatio||1,1.5,8192/Math.max(W,H));canvas.width=Math.max(1,Math.round(W*ratio));canvas.height=Math.max(1,Math.round(H*ratio));canvas.style.width=W+"px";canvas.style.height=H+"px";ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,W,H);
+      if(currentLayout==="centuries"&&!selectedId&&!showDebates)return;
+      const bounds=graphContent.getBoundingClientRect(),cardRects=new Map();
+      graphContent.querySelectorAll(".graph-card").forEach(b=>{const r=b.getBoundingClientRect();cardRects.set(b.dataset.node,{x:r.left-bounds.left,y:r.top-bounds.top,w:r.width,h:r.height})});
+      const related=directNeighbors(),chainSet=new Set(activeChain||[]);
+      function draw(e,debate=false){
+        const a=cardRects.get(e.source),b=cardRects.get(e.target);if(!a||!b)return;
+        const direct=selectedId&&(e.source===selectedId||e.target===selectedId),chain=chainSet.has(e.source)&&chainSet.has(e.target);
+        if(selectedId&&!direct&&!chain)return;
+        let x1=a.x+a.w/2,y1=a.y+a.h/2,x2=b.x+b.w/2,y2=b.y+b.h/2;
+        const dx=x2-x1,dy=y2-y1;
+        if(Math.abs(dy)<=Math.min(a.h,b.h)*.65){x1=dx>0?a.x+a.w:a.x;x2=dx>0?b.x:b.x+b.w;y1=a.y+a.h/2;y2=b.y+b.h/2;}
+        else{y1=dy>0?a.y+a.h:a.y;y2=dy>0?b.y:b.y+b.h;}
+        ctx.save();ctx.globalAlpha=(direct||chain)?0.98:debate?0.65:0.45;ctx.lineWidth=direct||chain?2.2:1.25;
+        ctx.strokeStyle=chain?"#efd28a":direct?(e.target===selectedId?"#e6b76b":"#78d6d4"):debate?(e.type==="critique"?"#e7847a":"#82bc92"):isLead(e)?"#8998a0":teacherTypes.has(e.type)?"#d1b674":textTypes.has(e.type)?"#78b5cb":"#be9acb";
+        ctx.setLineDash(debate?[6,4]:isLead(e)?[2,5]:textTypes.has(e.type)?[4,4]:teacherTypes.has(e.type)?[]:[8,4]);ctx.beginPath();ctx.moveTo(x1,y1);
+        if(Math.abs(dy)<30){const mid=(x1+x2)/2;ctx.bezierCurveTo(mid,y1,mid,y2,x2,y2)}else{let mid=(y1+y2)/2;ctx.bezierCurveTo(x1,mid,x2,mid,x2,y2)}ctx.stroke();
+        if(direct||chain){const ang=Math.atan2(y2-y1,x2-x1),len=5;ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-len*Math.cos(ang-.5),y2-len*Math.sin(ang-.5));ctx.lineTo(x2-len*Math.cos(ang+.5),y2-len*Math.sin(ang+.5));ctx.closePath();ctx.fill();}
+        ctx.restore();
+      }
+      if(currentLayout!=="centuries"||selectedId)for(const e of lineages)if(edgeVisible(e))draw(e);
+      if(showDebates)for(const e of debates)draw(e,true);
+    }
+    function updateCardSize(){document.documentElement.style.setProperty("--card-width",Math.round(190*cardScale)+"px");document.documentElement.style.setProperty("--card-font",Math.round(14*cardScale)+"px");document.getElementById("zoomReadout").textContent=Math.round(cardScale*100)+"%";scheduleEdges()}
+    function zoomBy(factor){cardScale=Math.max(.85,Math.min(1.45,cardScale*factor));updateCardSize()}
+    function render(){scheduleEdges()}
+    if(typeof ResizeObserver!=="undefined"){const ro=new ResizeObserver(()=>scheduleEdges());ro.observe(graphContent);ro.observe(viewport);}
+    window.addEventListener("resize",scheduleEdges);
 
     // BFS Shortest Path back to 1st-century / root node
     function computeShortestChain(targetId) {
@@ -605,388 +307,7 @@
       }
       return terminal||earliest;
     }
-    // Related sets for highlighting
-    function getHighlightSets() {
-      if (!selectedId) return null;
-      const up = new Set(), down = new Set();
-      const qUp = [selectedId], qDown = [selectedId];
-      while (qUp.length) {
-        const cur = nodeMap.get(qUp.shift());
-        cur.parents.filter(edgeVisible).forEach(p => { if (!up.has(p.id)) { up.add(p.id); qUp.push(p.id); } });
-      }
-      while (qDown.length) {
-        const cur = nodeMap.get(qDown.shift());
-        cur.children.filter(edgeVisible).forEach(c => { if (!down.has(c.id)) { down.add(c.id); qDown.push(c.id); } });
-      }
-      return { up, down };
-    }
-
-    // Coordinate helpers
-    function worldToScreen(wx, wy) {
-      return { x: wx * cam.z + cam.x, y: wy * cam.z + cam.y };
-    }
-    function screenToWorld(sx, sy) {
-      return { x: (sx - cam.x) / cam.z, y: (sy - cam.y) / cam.z };
-    }
-
-    // Card dimensions in world space
-    const CARD_W = 166, CARD_H = 66;
-
-    function hitTestNode(sx, sy) {
-      const w = screenToWorld(sx, sy);
-      const halfW = cam.z < 0.55 ? 72 : CARD_W / 2;
-      const halfH = cam.z < 0.55 ? 24 : CARD_H / 2;
-      for (let i = nodes.length - 1; i >= 0; i--) {
-        const n = nodes[i];
-        if (Math.abs(w.x - n.x) <= halfW && Math.abs(w.y - n.y) <= halfH) return n;
-      }
-      return null;
-    }
-
-    function hitTestDebate(sx, sy) {
-      if (!showDebates) return null;
-      const w = screenToWorld(sx, sy);
-      for (const d of debates) {
-        const a = nodeMap.get(d.source), b = nodeMap.get(d.target);
-        const mx = (a.x + b.x) / 2;
-        const my = (a.y + b.y) / 2 - Math.min(180, Math.hypot(b.x - a.x, b.y - a.y) * 0.24);
-        // Sample quadratic curve
-        for (let t = 0.08; t <= 0.92; t += 0.07) {
-          const it = 1 - t;
-          const px = it * it * a.x + 2 * it * t * mx + t * t * b.x;
-          const py = it * it * a.y + 2 * it * t * my + t * t * b.y;
-          if (Math.hypot(w.x - px, w.y - py) < 14 / Math.max(0.4, cam.z)) return d;
-        }
-      }
-      return null;
-    }
-
-    function roundRect(c, x, y, w, h, r) {
-      c.beginPath();
-      c.moveTo(x + r, y);
-      c.arcTo(x + w, y, x + w, y + h, r);
-      c.arcTo(x + w, y + h, x, y + h, r);
-      c.arcTo(x, y + h, x, y, r);
-      c.arcTo(x, y, x + w, y, r);
-      c.closePath();
-    }
-
-    function formatDates(n) {
-      const b = n.born < 0 ? `${Math.abs(n.born)} BCE` : `${n.born}`;
-      const d = n.died === null ? (n.born<1900?"unknown":"—") : `${n.died}`;
-      return `${b} – ${d}`;
-    }
-
-    // Main Render Loop (60 FPS with viewport frustum culling + greedy label collision avoidance)
-    function render() {
-      // Smooth interpolation
-      cam.x += (cam.tx - cam.x) * 0.16;
-      cam.y += (cam.ty - cam.y) * 0.16;
-      cam.z += (cam.tz - cam.z) * 0.16;
-      nodes.forEach(n => {
-        n.x += (n.tx - n.x) * 0.14;
-        n.y += (n.ty - n.y) * 0.14;
-      });
-
-      const W = window.innerWidth, H = window.innerHeight;
-      ctx.clearRect(0, 0, W, H);
-
-      // Subtle dot grid
-      ctx.save();
-      ctx.fillStyle = "rgba(148, 163, 184, 0.07)";
-      const gridStep = 64 * cam.z;
-      if (gridStep > 14) {
-        const ox = ((cam.x % gridStep) + gridStep) % gridStep;
-        const oy = ((cam.y % gridStep) + gridStep) % gridStep;
-        for (let gx = ox; gx < W; gx += gridStep) {
-          for (let gy = oy; gy < H; gy += gridStep) {
-            ctx.fillRect(gx, gy, 1.5, 1.5);
-          }
-        }
-      }
-      ctx.restore();
-
-      const viewMin = screenToWorld(-260, -160);
-      const viewMax = screenToWorld(W + 260, H + 160);
-      const hl = getHighlightSets();
-      const chainSet = activeChain ? new Set(activeChain) : null;
-
-      // Century bands background in Centuries mode
-      if (currentLayout === "centuries" && centuryBands.length) {
-        ctx.save();
-        centuryBands.forEach((b, idx) => {
-          const syTop = b.yTop * cam.z + cam.y;
-          const syBot = b.yBottom * cam.z + cam.y;
-          if (syBot < 0 || syTop > H) return;
-          ctx.fillStyle = idx % 2 === 0 ? "rgba(30, 41, 59, 0.25)" : "rgba(15, 23, 42, 0.12)";
-          ctx.fillRect(0, syTop, W, syBot - syTop);
-          ctx.strokeStyle = "rgba(51, 65, 85, 0.35)";
-          ctx.beginPath(); ctx.moveTo(0, syTop); ctx.lineTo(W, syTop); ctx.stroke();
-        });
-        ctx.restore();
-      }
-
-      // Spread column headers
-      if (currentLayout === "spread") {
-        ctx.save();
-        const trList = Array.from(traditionMap.values()).sort((a, b) => a.index - b.index);
-        const colW = 285, totalW = (trList.length - 1) * colW;
-        trList.forEach((tr, idx) => {
-          const sx = (-totalW / 2 + idx * colW) * cam.z + cam.x;
-          if (sx < -180 || sx > W + 180) return;
-          ctx.fillStyle = tr.color;
-          ctx.font = "700 11px Inter, sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillText(tr.label.toUpperCase(), sx, 187);
-        });
-        ctx.restore();
-      }
-
-      // Draw World Layer
-      ctx.save();
-      ctx.translate(cam.x, cam.y);
-      ctx.scale(cam.z, cam.z);
-
-      // 1. Lineage Edges (with frustum culling)
-      lineages.forEach(e => {
-        if (!edgeVisible(e)) return;
-        const a = nodeMap.get(e.source), b = nodeMap.get(e.target);
-        const minEX = Math.min(a.x, b.x), maxEX = Math.max(a.x, b.x);
-        const minEY = Math.min(a.y, b.y), maxEY = Math.max(a.y, b.y);
-        if (maxEX < viewMin.x || minEX > viewMax.x || maxEY < viewMin.y || minEY > viewMax.y) return;
-
-        let alpha = teacherTypes.has(e.type) ? 0.48 : 0.26;
-        let stroke = isLead(e)?"#64748b":teacherTypes.has(e.type)?"#94a3b8":textTypes.has(e.type)?"#64748b":"#c084fc";
-        let width = teacherTypes.has(e.type) ? 1.6 : 1.1;
-
-        if (activeTradition && a.tradition !== activeTradition && b.tradition !== activeTradition) {
-          alpha = 0.04;
-        }
-        if (hl) {
-          const isUp = (b.id === selectedId && hl.up.has(a.id)) || (hl.up.has(a.id) && hl.up.has(b.id));
-          const isDown = (a.id === selectedId && hl.down.has(b.id)) || (hl.down.has(a.id) && hl.down.has(b.id));
-          if (chainSet && chainSet.has(a.id) && chainSet.has(b.id)) {
-            stroke = "#38bdf8"; alpha = 0.95; width = 3.0;
-          } else if (isUp) {
-            stroke = "#f59e0b"; alpha = 0.85; width = 2.2;
-          } else if (isDown) {
-            stroke = "#22d3ee"; alpha = 0.85; width = 2.2;
-          } else {
-            alpha = 0.035;
-          }
-        }
-
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = width;
-        if (isLead(e))ctx.setLineDash([2,8]);else if(textTypes.has(e.type))ctx.setLineDash([4,5]);else if(!teacherTypes.has(e.type))ctx.setLineDash([10,6]);
-        ctx.beginPath();
-        const midY = (a.y + b.y) / 2;
-        ctx.moveTo(a.x, a.y);
-        ctx.bezierCurveTo(a.x, midY, b.x, midY, b.x, b.y);
-        ctx.stroke();
-        ctx.restore();
-      });
-
-      // 2. Books & Debates Overlay
-      if (showDebates) {
-        debates.forEach(d => {
-          const a = nodeMap.get(d.source), b = nodeMap.get(d.target);
-          const isHover = hoveredDebate === d;
-          const isSel = selectedId && (a.id === selectedId || b.id === selectedId);
-          ctx.save();
-          ctx.strokeStyle = d.type === "critique" ? "#f87171" : "#4ade80";
-          ctx.lineWidth = isHover ? 3.4 : (isSel ? 2.6 : 1.8);
-          ctx.globalAlpha = isHover || isSel ? 0.96 : (selectedId ? 0.14 : 0.68);
-          if (d.type === "critique") ctx.setLineDash([7, 5]);
-          const mx = (a.x + b.x) / 2;
-          const my = (a.y + b.y) / 2 - Math.min(180, Math.hypot(b.x - a.x, b.y - a.y) * 0.24);
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.quadraticCurveTo(mx, my, b.x, b.y);
-          ctx.stroke();
-          ctx.restore();
-        });
-      }
-
-      // 3. Nodes (Semantic Zoom + Viewport Frustum Culling)
-      const zoomedOut = cam.z < 0.62;
-      const visibleNodes = [];
-
-      nodes.forEach(n => {
-        if (n.x < viewMin.x || n.x > viewMax.x || n.y < viewMin.y || n.y > viewMax.y) return;
-        visibleNodes.push(n);
-
-        let alpha = 1.0;
-        if (activeTradition && n.tradition !== activeTradition) alpha = 0.15;
-        if (hl) {
-          if (n.id === selectedId || hl.up.has(n.id) || hl.down.has(n.id) || (chainSet && chainSet.has(n.id))) {
-            alpha = 1.0;
-          } else {
-            alpha = 0.14;
-          }
-        }
-
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        const isSel = n.id === selectedId;
-        const isHov = n.id === hoveredId;
-
-        if (zoomedOut) {
-          // Compact color bar pill
-          const bw = n.landmark ? 96 : 64;
-          const bh = n.landmark ? 18 : 12;
-          roundRect(ctx, n.x - bw / 2, n.y - bh / 2, bw, bh, bh / 2);
-          ctx.fillStyle = n.color;
-          ctx.fill();
-          if (isSel || isHov || (chainSet && chainSet.has(n.id))) {
-            ctx.strokeStyle = "#ffffff";
-            ctx.lineWidth = 3 / cam.z;
-            ctx.stroke();
-          }
-        } else {
-          // Full scholarly card
-          const x = n.x - CARD_W / 2, y = n.y - CARD_H / 2;
-          roundRect(ctx, x, y, CARD_W, CARD_H, 9);
-          ctx.fillStyle = isSel ? "#1e293b" : "#111827";
-          ctx.fill();
-          ctx.strokeStyle = isSel ? "#ffffff" : (isHov ? n.color : "#26344d");
-          ctx.lineWidth = isSel ? 2.4 : (isHov ? 1.8 : 1.1);
-          ctx.stroke();
-
-          // Left accent stripe
-          roundRect(ctx, x, y, 5, CARD_H, 4);
-          ctx.fillStyle = n.color;
-          ctx.fill();
-
-          // Debate / Disputed mini dot indicators
-          if (n.disputed) {
-            ctx.fillStyle = "#f59e0b";
-            ctx.beginPath(); ctx.arc(x + CARD_W - 11, y + 11, 3.3, 0, Math.PI * 2); ctx.fill();
-          }
-          if (n.debates.length) {
-            ctx.fillStyle = "#f87171";
-            ctx.beginPath(); ctx.arc(x + CARD_W - (n.disputed ? 21 : 11), y + 11, 3.3, 0, Math.PI * 2); ctx.fill();
-          }
-
-          if (showNames) {
-            ctx.fillStyle = "#f8fafc";
-            ctx.font = n.landmark ? "700 11.5px Inter, sans-serif" : "600 11px Inter, sans-serif";
-            ctx.textAlign = "left";
-            const label = n.name.length > 21 ? n.name.slice(0, 20) + "…" : n.name;
-            ctx.fillText(label, x + 12, y + 22);
-
-            ctx.fillStyle = "#94a3b8";
-            ctx.font = "500 9.5px Inter, sans-serif";
-            ctx.fillText(formatDates(n), x + 12, y + 37);
-
-            const firstTag = (n.creed_tags || "").split(";")[0].trim();
-            if (firstTag) {
-              ctx.fillStyle = n.color;
-              ctx.font = "500 9px Inter, sans-serif";
-              const tagTxt = firstTag.length > 23 ? firstTag.slice(0, 22) + "…" : firstTag;
-              ctx.fillText(tagTxt, x + 12, y + 53);
-            }
-          }
-        }
-        ctx.restore();
-      });
-
-      ctx.restore(); // end world transform
-
-      // 4. Screen-space constant-size landmark labels (when zoomed out) with greedy bounding-box collision avoidance
-      if (zoomedOut && showNames) {
-        const placedBoxes = [];
-        const candidates = visibleNodes
-          .filter(n => n.landmark || n.id === selectedId || n.id === hoveredId || (chainSet && chainSet.has(n.id)))
-          .sort((a, b) => {
-            const pA = (a.id === selectedId ? 3 : 0) + (a.id === hoveredId ? 2 : 0) + (a.landmark ? 1 : 0);
-            const pB = (b.id === selectedId ? 3 : 0) + (b.id === hoveredId ? 2 : 0) + (b.landmark ? 1 : 0);
-            return pB - pA;
-          });
-
-        ctx.save();
-        ctx.font = "600 11px Inter, sans-serif";
-        ctx.textAlign = "center";
-
-        candidates.forEach(n => {
-          if (activeTradition && n.tradition !== activeTradition && n.id !== selectedId) return;
-          if (hl && n.id !== selectedId && !hl.up.has(n.id) && !hl.down.has(n.id) && !(chainSet && chainSet.has(n.id))) return;
-          const sc = worldToScreen(n.x, n.y);
-          const textW = ctx.measureText(n.name).width + 12;
-          const box = { x1: sc.x - textW / 2, y1: sc.y - 26, x2: sc.x + textW / 2, y2: sc.y - 8 };
-
-          // Greedy collision check
-          const collides = placedBoxes.some(b => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2));
-          if (collides && n.id !== selectedId && n.id !== hoveredId) return;
-          placedBoxes.push(box);
-
-          roundRect(ctx, box.x1, box.y1, textW, 18, 5);
-          ctx.fillStyle = "rgba(11, 15, 23, 0.86)";
-          ctx.fill();
-          ctx.strokeStyle = n.id === selectedId ? "#fff" : "rgba(148,163,184,0.28)";
-          ctx.lineWidth = 1;
-          ctx.stroke();
-
-          ctx.fillStyle = "#f8fafc";
-          ctx.fillText(n.name, sc.x, sc.y - 13);
-        });
-        ctx.restore();
-      }
-
-      // 5. Sticky left-margin century labels in Centuries mode
-      if (currentLayout === "centuries" && centuryBands.length) {
-        ctx.save();
-        centuryBands.forEach(b => {
-          const sy = ((b.yTop + b.yBottom) / 2) * cam.z + cam.y;
-          if (sy < 190 || sy > H - 90) return;
-          const ord = b.century === 1 ? "1st c." : b.century === 2 ? "2nd c." : b.century === 3 ? "3rd c." : `${b.century}th c.`;
-          roundRect(ctx, 12, sy - 12, 58, 24, 6);
-          ctx.fillStyle = "rgba(17, 24, 39, 0.92)";
-          ctx.fill();
-          ctx.strokeStyle = "#334155";
-          ctx.stroke();
-          ctx.fillStyle = "#cbd5e1";
-          ctx.font = "700 11px Inter, sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillText(ord, 41, sy + 4);
-        });
-        ctx.restore();
-      }
-
-      renderMinimap();
-      document.getElementById("zoomReadout").textContent = `${Math.round(cam.z * 100)}%`;
-      requestAnimationFrame(render);
-    }
-
-    function renderMinimap() {
-      const mw = mini.width, mh = mini.height;
-      mctx.clearRect(0, 0, mw, mh);
-      mctx.fillStyle = "#080c14";
-      mctx.fillRect(0, 0, mw, mh);
-
-      const bw = Math.max(1, worldBounds.maxX - worldBounds.minX);
-      const bh = Math.max(1, worldBounds.maxY - worldBounds.minY);
-      const scale = Math.min((mw - 16) / bw, (mh - 16) / bh);
-      const ox = (mw - bw * scale) / 2 - worldBounds.minX * scale;
-      const oy = (mh - bh * scale) / 2 - worldBounds.minY * scale;
-
-      nodes.forEach(n => {
-        mctx.fillStyle = n.color;
-        mctx.globalAlpha = (!activeTradition || n.tradition === activeTradition) ? 0.9 : 0.2;
-        mctx.fillRect(n.x * scale + ox - 2, n.y * scale + oy - 1.5, 4, 3);
-      });
-      mctx.globalAlpha = 1;
-
-      // Viewport rect
-      const tl = screenToWorld(0, 0);
-      const br = screenToWorld(window.innerWidth, window.innerHeight);
-      mctx.strokeStyle = "#38bdf8";
-      mctx.lineWidth = 2;
-      mctx.strokeRect(tl.x * scale + ox, tl.y * scale + oy, (br.x - tl.x) * scale, (br.y - tl.y) * scale);
-    }
-
+    function formatDates(n){const b=n.born<0?Math.abs(n.born)+" BCE":String(n.born);const d=n.died==null?(n.born<1900?"unknown":"—"):String(n.died);return b+"–"+d;}
     // Drawer UI
     function openDrawer(id) {
       const n = nodeMap.get(id);
@@ -1015,7 +336,7 @@
 
       // Check Chain button & container
       html += `<div>
-        <button class="btn toggle-on" id="btnCheckChain" style="width:100%; padding:8px;">Trace earlier intellectual transmission</button>
+        <button class="btn" id="btnEgo" style="width:100%;padding:8px;margin-bottom:5px">Show this thinker’s connections</button><button class="btn toggle-on" id="btnCheckChain" style="width:100%; padding:8px;">Trace earlier intellectual transmission</button>
         <div id="chainContainer" style="margin-top:10px; display:none;"></div>
       </div>`;
 
@@ -1057,6 +378,7 @@
       const body = document.getElementById("drawerBody");
       body.innerHTML = html;
       document.getElementById("drawer").classList.add("open");
+      refreshSelection();
 
       body.querySelectorAll("[data-jump]").forEach(el => {
         el.addEventListener("click", () => {
@@ -1065,10 +387,12 @@
         });
       });
 
+      document.getElementById("btnEgo").onclick=()=>{egoId=n.id;scope="ego";periodSelect.value="ego";activeTradition=null;traditionSelect.value="";computeLayout(currentLayout,true);focusNode(n.id);};
       document.getElementById("btnCheckChain").addEventListener("click", () => {
         activeChain = computeShortestChain(n.id);
         chainStepIdx = activeChain.length - 1;
         renderChainBox();
+        egoId=n.id;scope="ego";periodSelect.value="ego";activeTradition=null;traditionSelect.value="";computeLayout(currentLayout,true);
         focusNode(activeChain[chainStepIdx], 1.05);
       });
     }
@@ -1115,29 +439,16 @@
       document.getElementById("drawer").classList.remove("open");
       selectedId = null;
       activeChain = null;
+      refreshSelection();
       updateHash();
     }
 
     // Legend & Key Modal Builders
-    function buildLegend() {
-      const bar = document.getElementById("legendBar");
-      bar.innerHTML = "";
-      Array.from(traditionMap.values()).forEach(tr => {
-        const pill = document.createElement("button");
-        pill.className = "pill";
-        pill.innerHTML = `<span class="dot" style="background:${tr.color}"></span><span>${tr.label}</span>`;
-        pill.onclick = () => {
-          activeTradition = activeTradition === tr.id ? null : tr.id;
-          bar.querySelectorAll(".pill").forEach((p, idx) => {
-            const tid = Array.from(traditionMap.values())[idx].id;
-            p.classList.toggle("selected", activeTradition === tid);
-            p.classList.toggle("dimmed", activeTradition !== null && activeTradition !== tid);
-          });
-        };
-        bar.appendChild(pill);
-      });
+    function buildLegend(){
+      traditionSelect.replaceChildren();const all=document.createElement("option");all.value="";all.textContent="All traditions";traditionSelect.append(all);
+      for(const t of traditionMap.values()){const o=document.createElement("option");o.value=t.id;o.textContent=t.label;traditionSelect.append(o);}
+      traditionSelect.value=activeTradition||"";
     }
-
     function buildKeyModal() {
       const grid = document.getElementById("keyGrid");
       grid.innerHTML = Array.from(traditionMap.values()).map(tr => `
@@ -1163,7 +474,7 @@
       const params = new URLSearchParams(h);
       const lay = params.get("layout");
       if (lay && ["tree", "spread", "centuries"].includes(lay)) {
-        document.querySelectorAll("[data-layout]").forEach(b => b.classList.toggle("active", b.dataset.layout === lay));
+        layoutSelect.value=lay;
         computeLayout(lay, true);
         fitToScreen(true);
       }
@@ -1174,102 +485,24 @@
       }
     }
 
-    // Canvas Mouse & Wheel Events
-    canvas.addEventListener("pointerdown", e => {
-      if(e.pointerType==="touch")return;
-      isDragging = true; dragMoved = false; lastMX = e.clientX; lastMY = e.clientY;
-      canvas.classList.add("dragging");
-    });
-    window.addEventListener("pointermove", e => {
-      if(e.pointerType==="touch")return;
-      if (isDragging) {
-        const dx = e.clientX - lastMX, dy = e.clientY - lastMY;
-        if (Math.hypot(dx, dy) > 3) dragMoved = true;
-        cam.tx += dx; cam.ty += dy; cam.x += dx; cam.y += dy;
-        lastMX = e.clientX; lastMY = e.clientY;
-        tooltip.style.display = "none";
-        return;
-      }
-      const hitN = hitTestNode(e.clientX, e.clientY);
-      hoveredId = hitN ? hitN.id : null;
-      hoveredDebate = hitN ? null : hitTestDebate(e.clientX, e.clientY);
-
-      if (hoveredDebate) {
-        const a = nodeMap.get(hoveredDebate.source), b = nodeMap.get(hoveredDebate.target);
-        tooltip.innerHTML = `<div style="font-weight:700;color:${hoveredDebate.type === 'critique' ? '#f87171' : '#4ade80'};margin-bottom:3px;">${hoveredDebate.type.toUpperCase()}: ${a.name} → ${b.name}</div>
-          <div style="font-weight:600;margin-bottom:3px;">${hoveredDebate.work}</div>
-          <div style="color:#cbd5e1">${hoveredDebate.description}</div>`;
-        tooltip.style.display = "block";
-        tooltip.style.left = Math.min(window.innerWidth - 330, e.clientX + 14) + "px";
-        tooltip.style.top = Math.min(window.innerHeight - 130, e.clientY + 14) + "px";
-        canvas.style.cursor = "pointer";
-      } else if (hitN) {
-        tooltip.style.display = "none";
-        canvas.style.cursor = "pointer";
-      } else {
-        tooltip.style.display = "none";
-        canvas.style.cursor = "grab";
-      }
-    });
-    window.addEventListener("pointerup", e => {
-      if(e.pointerType==="touch")return;
-      if (!isDragging) return;
-      isDragging = false;
-      canvas.classList.remove("dragging");
-      if (!dragMoved) {
-        const hitN = hitTestNode(e.clientX, e.clientY);
-        if (hitN) {
-          openDrawer(hitN.id);
-          focusNode(hitN.id, Math.max(cam.tz, 0.95));
-        }
-      }
-    });
-    canvas.addEventListener("wheel", e => {
-      e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.14 : 0.88;
-      const nextZ = Math.min(2.6, Math.max(0.035, cam.tz * factor));
-      const wx = (e.clientX - cam.tx) / cam.tz;
-      const wy = (e.clientY - cam.ty) / cam.tz;
-      cam.tz = nextZ;
-      cam.tx = e.clientX - wx * nextZ;
-      cam.ty = e.clientY - wy * nextZ;
-    }, { passive: false });
-
-    // Minimap click-to-pan
-    mini.addEventListener("click", e => {
-      const rect = mini.getBoundingClientRect();
-      const mx = (e.clientX - rect.left) * 2;
-      const my = (e.clientY - rect.top) * 2;
-      const bw = Math.max(1, worldBounds.maxX - worldBounds.minX);
-      const bh = Math.max(1, worldBounds.maxY - worldBounds.minY);
-      const scale = Math.min((mini.width - 16) / bw, (mini.height - 16) / bh);
-      const ox = (mini.width - bw * scale) / 2 - worldBounds.minX * scale;
-      const oy = (mini.height - bh * scale) / 2 - worldBounds.minY * scale;
-      const wx = (mx - ox) / scale, wy = (my - oy) / scale;
-      cam.tx = window.innerWidth / 2 - wx * cam.tz;
-      cam.ty = window.innerHeight / 2 - wy * cam.tz;
-    });
-
-    // Toolbar Controls
-    document.querySelectorAll("[data-layout]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-layout]").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        computeLayout(btn.dataset.layout, false);
-        fitToScreen(false);
-        updateHash();
-      });
-    });
-
-    document.getElementById("toggleTeachers").onclick = function() { showTeachers = !showTeachers; this.classList.toggle("toggle-on", showTeachers);this.setAttribute("aria-pressed",showTeachers); };
-    document.getElementById("toggleInfluences").onclick = function() { showInfluences = !showInfluences; this.classList.toggle("toggle-on", showInfluences);this.setAttribute("aria-pressed",showInfluences); };
-    document.getElementById("toggleDebates").onclick = function() { showDebates = !showDebates; this.classList.toggle("debates-on", showDebates);this.setAttribute("aria-pressed",showDebates); };
-    document.getElementById("toggleNames").onclick = function() { showNames = !showNames; this.classList.toggle("toggle-on", showNames); };
-    document.getElementById("btnFit").onclick = () => fitToScreen(false);
-    document.getElementById("drawerClose").onclick = closeDrawer;
-    document.getElementById("btnKey").onclick = () => document.getElementById("keyModal").classList.add("open");
-    document.getElementById("keyClose").onclick = () => document.getElementById("keyModal").classList.remove("open");
-    document.getElementById("keyModal").onclick = e => { if (e.target.id === "keyModal") e.target.classList.remove("open"); };
+    // Controls change the selected subset and layout rather than shrinking all 364 thinkers.
+    periodSelect.onchange=()=>{scope=periodSelect.value;compact=false;document.getElementById("btnOverview").setAttribute("aria-pressed","false");document.getElementById("btnOverview").textContent="Compact overview";if(scope==="ego"&&!egoId){scope="1-3";periodSelect.value=scope}selectedId=null;activeChain=null;document.getElementById("drawer").classList.remove("open");computeLayout(currentLayout,true);updateHash()};
+    traditionSelect.onchange=()=>{activeTradition=traditionSelect.value||null;selectedId=null;activeChain=null;document.getElementById("drawer").classList.remove("open");computeLayout(currentLayout,true);updateHash()};
+    layoutSelect.onchange=()=>{computeLayout(layoutSelect.value,true);updateHash()};
+    document.getElementById("btnOverview").onclick=function(){compact=!compact;this.setAttribute("aria-pressed",String(compact));this.textContent=compact?"Readable cards":"Compact overview";if(compact){priorScope=scope;scope="all";}else{scope=priorScope;}periodSelect.value=scope;computeLayout(currentLayout,true)};
+    function toggleEdge(id,get,set){document.getElementById(id).onclick=function(){set(!get());this.classList.toggle(id==="toggleDebates"?"debates-on":"toggle-on",get());this.setAttribute("aria-pressed",String(get()));refreshSelection();const ids=new Set(visibleNodes.map(n=>n.id));document.getElementById("scopeStatus").textContent=visibleNodes.length+" thinkers · "+lineages.filter(e=>ids.has(e.source)&&ids.has(e.target)&&edgeVisible(e)).length+" visible relationships"}}
+    toggleEdge("toggleTeachers",()=>showTeachers,v=>showTeachers=v);
+    toggleEdge("toggleInfluences",()=>showInfluences,v=>showInfluences=v);
+    toggleEdge("toggleOther",()=>showOther,v=>showOther=v);
+    toggleEdge("toggleProvisional",()=>showProvisional,v=>showProvisional=v);
+    toggleEdge("toggleDebates",()=>showDebates,v=>showDebates=v);
+    toggleEdge("toggleNames",()=>showNames,v=>showNames=v);
+    document.getElementById("btnFit").onclick=fitToScreen;document.getElementById("btnZoomIn").onclick=()=>zoomBy(1.12);document.getElementById("btnZoomOut").onclick=()=>zoomBy(.89);
+    document.getElementById("drawerClose").onclick=closeDrawer;
+    document.getElementById("btnKey").onclick=()=>{document.querySelectorAll(".more-control").forEach(x=>x.open=false);document.getElementById("keyModal").classList.add("open")};
+    document.getElementById("keyClose").onclick=()=>document.getElementById("keyModal").classList.remove("open");
+    document.getElementById("keyModal").onclick=e=>{if(e.target.id==="keyModal")e.target.classList.remove("open")};
+    document.addEventListener("click",e=>{document.querySelectorAll(".more-control[open]").forEach(x=>{if(!x.contains(e.target))x.open=false})});
 
     // Live Search
     const searchInput = document.getElementById("searchInput");
@@ -1379,7 +612,7 @@
         if (res.ok) {
           const j = await res.json();
           loadDataset(j, "data/christianity.json");
-          render();
+          scheduleEdges();
           return;
         }
       } catch (_) {}
@@ -1388,55 +621,30 @@
         if (res.ok) {
           const buf = await res.arrayBuffer();
           loadDataset(parseWorkbookBuffer(buf), "data/christianity.xlsx");
-          render();
+          scheduleEdges();
           return;
         }
       } catch (_) {}
       loadDataset(EMBEDDED_DATA, "No dataset");
       showToast("Dataset could not load. Upload a JSON or workbook to continue.");
-      render();
+      scheduleEdges();
     }
         function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
     function relationCard(e,n,dir){
       return `<div class="rel-card"><button class="link-chip ${dir}" data-jump="${esc(n.id)}">${esc(n.name)} · ${esc(e.type.replaceAll("_"," "))}</button><div>${esc(e.note)}</div><div class="evidence ${isLead(e)?"pending":""}">${esc(e.evidence_status||"Research lead")}</div><div class="evidence">${esc(e.citation||"No edge-level citation supplied.")}</div></div>`;
     }
-    function zoomBy(factor,x=innerWidth/2,y=innerHeight/2){
-      const z=Math.min(2.6,Math.max(.035,cam.tz*factor)),wx=(x-cam.tx)/cam.tz,wy=(y-cam.ty)/cam.tz;
-      cam.tz=z;cam.tx=x-wx*z;cam.ty=y-wy*z;
-    }
-    document.getElementById("btnZoomIn").onclick=()=>zoomBy(1.25);
-    document.getElementById("btnZoomOut").onclick=()=>zoomBy(.8);
-    function toggleRelation(id,read,write){document.getElementById(id).onclick=function(){write(!read());this.classList.toggle("toggle-on",read());this.setAttribute("aria-pressed",read());};}
-    toggleRelation("toggleOther",()=>showOther,v=>showOther=v);
-    toggleRelation("toggleProvisional",()=>showProvisional,v=>showProvisional=v);
-    // Touch-only gestures: one-finger panning and tap, two-finger pinch.
-    const touches=new Map();let touchMoved=false,touchPinch=false;
-    canvas.addEventListener("pointerdown",e=>{
-      if(e.pointerType!=="touch")return;e.preventDefault();canvas.setPointerCapture(e.pointerId);
-      if(!touches.size){touchMoved=false;touchPinch=false}touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touches.size>1)touchPinch=true;
-    });
-    canvas.addEventListener("pointermove",e=>{
-      if(!touches.has(e.pointerId))return;e.preventDefault();
-      const old=touches.get(e.pointerId),before=[...touches.values()];touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
-      if(Math.hypot(e.clientX-old.x,e.clientY-old.y)>2)touchMoved=true;
-      if(touches.size===1){cam.tx+=e.clientX-old.x;cam.ty+=e.clientY-old.y;cam.x+=e.clientX-old.x;cam.y+=e.clientY-old.y;}
-      else{const after=[...touches.values()],d0=Math.hypot(before[0].x-before[1].x,before[0].y-before[1].y),d1=Math.hypot(after[0].x-after[1].x,after[0].y-after[1].y);if(d0>0)zoomBy(d1/d0,(after[0].x+after[1].x)/2,(after[0].y+after[1].y)/2);}
-    });
-    function endTouch(e){if(!touches.has(e.pointerId))return;touches.delete(e.pointerId);if(!touches.size&&!touchMoved&&!touchPinch&&e.type==="pointerup"){const n=hitTestNode(e.clientX,e.clientY);if(n){openDrawer(n.id);focusNode(n.id,1.05)}}}
-    canvas.addEventListener("pointerup",endTouch);canvas.addEventListener("pointercancel",endTouch);
     document.addEventListener("keydown",e=>{
       if(e.key==="Escape"){if(panel.classList.contains("open"))closeResearch();else if(document.getElementById("keyModal").classList.contains("open"))document.getElementById("keyModal").classList.remove("open");else closeDrawer();return;}
       if(["INPUT","SELECT","TEXTAREA","BUTTON","A"].includes(document.activeElement?.tagName)||panel.classList.contains("open"))return;
-      if(e.key==="/"){e.preventDefault();searchInput.focus();}else if(e.key.toLowerCase()==="f")fitToScreen(false);
-      else if(e.key==="+"||e.key==="=")zoomBy(1.2);else if(e.key==="-")zoomBy(.8);
-      else if(e.key.startsWith("Arrow")){e.preventDefault();const delta=75;if(e.key==="ArrowLeft")cam.tx+=delta;if(e.key==="ArrowRight")cam.tx-=delta;if(e.key==="ArrowUp")cam.ty+=delta;if(e.key==="ArrowDown")cam.ty-=delta;}
+      if(e.key==="/"){e.preventDefault();searchInput.focus()}else if(e.key.toLowerCase()==="f")fitToScreen(true);else if(e.key==="+"||e.key==="=")zoomBy(1.12);else if(e.key==="-")zoomBy(.89);
     });
     searchInput.addEventListener("keydown",e=>{if(e.key==="ArrowDown"){e.preventDefault();searchResults.querySelector("button")?.focus()}else if(e.key==="Enter"){searchResults.querySelector("button")?.click()}});
     searchResults.addEventListener("keydown",e=>{const buttons=[...searchResults.querySelectorAll("button")],i=buttons.indexOf(document.activeElement);if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();const j=i+(e.key==="ArrowDown"?1:-1);if(j<0)searchInput.focus();else buttons[Math.min(j,buttons.length-1)]?.focus()}});
     const panel=document.getElementById("researchPanel"),researchTitle=document.getElementById("researchTitle"),researchIntro=document.getElementById("researchIntro"),filters=document.getElementById("researchFilters"),content=document.getElementById("researchContent");
     let panelOrigin=null;
-    function openResearch(title,intro){panelOrigin=document.activeElement;researchTitle.textContent=title;researchIntro.textContent=intro;filters.innerHTML="";content.innerHTML="";panel.classList.add("open");panel.focus();}
-    function closeResearch(){panel.classList.remove("open");panelOrigin?.focus();}
+    function openResearch(title,intro){panelOrigin=document.activeElement;document.getElementById("workspace").style.display="none";document.getElementById("networkToolbar").style.display="none";document.getElementById("scopeBar").style.display="none";document.querySelectorAll(".app-tabs button").forEach(b=>b.classList.toggle("active",b===panelOrigin));researchTitle.textContent=title;researchIntro.textContent=intro;filters.innerHTML="";content.innerHTML="";panel.classList.add("open");panel.focus();}
+    function closeResearch(){panel.classList.remove("open");document.getElementById("workspace").style.display="flex";document.getElementById("networkToolbar").style.display="flex";document.getElementById("scopeBar").style.display="flex";document.querySelectorAll(".app-tabs button").forEach(b=>b.classList.toggle("active",b.id==="btnNetwork"));scheduleEdges();panelOrigin?.focus();}
+    document.getElementById("btnNetwork").onclick=()=>closeResearch();
     document.getElementById("researchClose").onclick=closeResearch;
     function jumpFromResearch(id){closeResearch();openDrawer(id);focusNode(id,1.2);document.getElementById("drawerClose").focus()}
     content.addEventListener("click",e=>{const b=e.target.closest("[data-profile]");if(b)jumpFromResearch(b.dataset.profile)});
