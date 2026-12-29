@@ -165,7 +165,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[t
     <details class="more-control"><summary class="btn">Data &amp; key ▾</summary><div class="popover"><button class="btn" id="btnKey">Key &amp; export</button><button class="btn" id="btnUpload">Load .xlsx / .json</button><input type="file" id="fileInput" accept=".xlsx,.xls,.json" hidden></div></details>
     <div class="zoom-group"><button class="btn" id="btnZoomOut" aria-label="Smaller cards">−</button><button class="btn" id="btnFit">Reset size</button><button class="btn" id="btnZoomIn" aria-label="Larger cards">+</button><small id="zoomReadout">100%</small></div>
   </div>
-  <div class="scopebar" id="scopeBar"><strong id="scopeStatus">Choose a period</strong><span class="hint" id="scopeHint">Select a thinker to inspect their connections. Scroll to explore the period.</span><button class="btn" id="btnIslamicNames" aria-pressed="false" hidden title="Show or hide Islamic names on the network. Comparative accounts remain in the profiles.">Islamic names: Off</button><button class="btn" id="btnOverview" aria-pressed="false">Compact overview</button></div>
+  <div class="scopebar" id="scopeBar"><strong id="scopeStatus">Choose a period</strong><span class="hint" id="scopeHint">Select a thinker to inspect their connections. Scroll to explore the period.</span><button class="btn" id="btnIslamicNames" aria-pressed="false" hidden title="Show or hide Islamic names and comparative accounts throughout the Biblical view.">Islamic overlay: Off</button><button class="btn" id="btnOverview" aria-pressed="false">Compact overview</button></div>
   <main class="workspace" id="workspace">
     <div class="graph-area">
       <div class="graph-viewport" id="graphViewport" tabindex="0" aria-label="Scrollable intellectual network of the selected period">
@@ -231,11 +231,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[t
     const displayName=n=>n.name+(n.biblical&&n.islamic_name?" / "+n.islamic_name:"");
     let showIslamicNames=false;try{showIslamicNames=localStorage.getItem("christ.showIslamicNames")==="true";}catch(_){}
     const cardDisplayName=n=>showIslamicNames?displayName(n):n.name;
-    function syncIslamicNameToggle(){const bib=biblicalMode(),btn=document.getElementById("btnIslamicNames");btn.hidden=!bib;btn.setAttribute("aria-pressed",String(showIslamicNames));btn.classList.toggle("toggle-on",showIslamicNames);btn.textContent="Islamic names: "+(showIslamicNames?"On":"Off");graphContent.classList.toggle("hide-islamic",!showIslamicNames);if(bib)document.getElementById("scopeHint").textContent=showIslamicNames?"Biblical links · Names after / identify Islamic parallels or proposed associations.":"Biblical links · Islamic names can be shown optionally.";}
+    function syncIslamicNameToggle(){const bib=biblicalMode(),btn=document.getElementById("btnIslamicNames");btn.hidden=!bib;btn.setAttribute("aria-pressed",String(showIslamicNames));btn.classList.toggle("toggle-on",showIslamicNames);btn.textContent="Islamic overlay: "+(showIslamicNames?"On":"Off");graphContent.classList.toggle("hide-islamic",!showIslamicNames);if(bib){document.getElementById("scopeHint").textContent=showIslamicNames?"Biblical links · Names after / identify Islamic parallels or proposed associations.":"Biblical textual relationships.";searchInput.placeholder=showIslamicNames?"Find biblical or Islamic name…":"Find a biblical figure…";searchInput.setAttribute("aria-label",showIslamicNames?"Search biblical or Islamic names, passages or places":"Search biblical figures, passages or places");}}
     const foldSearch=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[’‘ʿ']/g,"").trim();
     function islamicReference(r){const m=r.match(/^(\d{1,3})(?::(\d{1,3})(?:[–-]\d{1,3})?)?$/);return m?"https://quran.com/"+m[1]+(m[2]?"/"+m[2]:""):"";}
     function islamicDetails(n){
-      if(!n.biblical||!n.islamic_summary)return "";
+      if(!showIslamicNames||!n.biblical||!n.islamic_summary)return "";
       const refs=(n.islamic_refs||"").split(";").map(x=>x.trim()).filter(Boolean);
       return `<section class="comparative-islam"><h3 class="comparative-heading">Islamic account</h3><div class="islamic-status ${["D","C"].includes(n.islamic_status_code)?"islamic-caution":""}">${esc(n.islamic_status||"Islamic tradition")}</div><p class="drawer-summary">${esc(n.islamic_summary)}</p>${refs.length?`<div class="sec-label islamic-ref-label">Related Qur’anic passages</div><div class="tag-row">${refs.map(r=>{const u=islamicReference(r);return u?`<a class="tag islamic-ref" href="${esc(u)}" target="_blank" rel="noopener">Qur’an ${esc(r)}</a>`:`<span class="tag">${esc(r)}</span>`}).join("")}</div>`:""}${n.islamic_source?`<div class="islamic-source"><strong>Interpretive source:</strong> ${esc(n.islamic_source)}${/^https:\/\//.test(n.islamic_source_url||"")?` · <a href="${esc(n.islamic_source_url)}" target="_blank" rel="noopener">Read source</a>`:""}</div>`:""}</section>`;
     }
@@ -255,13 +255,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[t
       document.getElementById("scopeBar").classList.toggle("biblical-scope",bib);
       document.getElementById("scopeHint").textContent="Select a thinker to inspect their connections. Scroll to explore the period.";
       syncIslamicNameToggle();
-      searchInput.placeholder=bib?"Find biblical or Islamic name…":"Find any thinker…";
-      searchInput.setAttribute("aria-label",bib?"Search biblical figures, passages or places":"Search all thinkers, works, topics, or places");
+      if(!bib){searchInput.placeholder="Find any thinker…";searchInput.setAttribute("aria-label","Search all thinkers, works, topics, or places");}
       document.getElementById("toggleTeachers").textContent=bib?"Family & household":"Mentorship";
       document.getElementById("toggleInfluences").textContent=bib?"Teaching & textual ties":"Textual influence";
       document.getElementById("toggleDebates").hidden=bib;
       document.getElementById("toggleProvisional").hidden=bib;
-      document.getElementById("keyIntro").innerHTML=bib?'A selective cross-canonical index. It includes the shared Old and New Testaments, Catholic deuterocanon, Greek/Slavonic additions, and distinctive Ethiopian/Eritrean texts including 1 Enoch, Jubilees, Meqabyan and 4 Baruch. These are <strong>scriptural and literary relationships</strong>, not independently verified historical interactions. Some figures or books have different canonical status, names or numbering across traditions. Narrative sections are not historical dates. The optional Islamic names toggle shows names after a slash to indicate Islamic parallels; profiles distinguish the Qur’an, later Islamic tradition, proposed identifications and distinct scriptural figures. The graph edges remain Biblical textual relationships. See <a href="https://www.cambridge.org/ck/files/5314/5207/7560/New_Revised_Standard_Version_Apocrypha.pdf" target="_blank" rel="noopener">Apocrypha groupings</a> and <a href="https://brill.com/previewpdf/book/edcoll/9789004224087/B9789004224087_046.xml" target="_blank" rel="noopener">Enoch and Jubilees in Ethiopian canon</a>.':historicalKeyIntro;
+      document.getElementById("keyIntro").innerHTML=bib?'A selective cross-canonical index. It includes the shared Old and New Testaments, Catholic deuterocanon, Greek/Slavonic additions, and distinctive Ethiopian/Eritrean texts including 1 Enoch, Jubilees, Meqabyan and 4 Baruch. These are <strong>scriptural and literary relationships</strong>, not independently verified historical interactions. Some figures or books have different canonical status, names or numbering across traditions. Narrative sections are not historical dates. The optional Islamic overlay shows names after a slash and comparative accounts; profiles distinguish the Qur’an, later Islamic tradition, proposed identifications and distinct scriptural figures. The graph edges remain Biblical textual relationships. See <a href="https://www.cambridge.org/ck/files/5314/5207/7560/New_Revised_Standard_Version_Apocrypha.pdf" target="_blank" rel="noopener">Apocrypha groupings</a> and <a href="https://brill.com/previewpdf/book/edcoll/9789004224087/B9789004224087_046.xml" target="_blank" rel="noopener">Enoch and Jubilees in Ethiopian canon</a>.':historicalKeyIntro;
       document.getElementById("edgeLegend").innerHTML=bib?'• <strong style="color:#956016">Amber solid:</strong> Family and household relationships<br>• <strong style="color:#176f80">Teal dotted:</strong> Teaching, prophecy and textual references<br>• <strong style="color:#a63e34">Red dashed:</strong> Conflict, opposition or trial<br>• <strong style="color:#76518b">Purple dashed:</strong> Other encounters and narrative associations<br>Directions organize relationships in the graph; they do not assert chronological order. Click a figure for the cited passage.':historicalEdgeLegend;
       document.getElementById("btnExportJson").textContent=bib?"Download biblical JSON":"Download christianity.json";
       document.getElementById("btnExportXlsx").textContent=bib?"Download biblical Excel workbook":"Download current Excel workbook";
@@ -519,7 +518,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[t
       chainStepIdx = -1;
       updateHash();
 
-      document.getElementById("dName").textContent = displayName(n);
+      document.getElementById("dName").textContent = cardDisplayName(n);
       document.getElementById("dDates").innerHTML = `<span style="color:var(--text);border-left:4px solid ${esc(n.color)};padding-left:5px;font-weight:600">${esc(n.traditionLabel)}</span> · ${esc(formatDates(n))}${n.biblical?"":" · "+esc(n.location || "")}`;
 
       const tags = (n.creed_tags || "").split(";").map(s => s.trim()).filter(Boolean);
@@ -700,7 +699,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[t
     periodSelect.onchange=()=>{const target=periodSelect.value;if(target!=="ego"&&switchCollection(target)){updateHash();return;}scope=target;compact=false;document.getElementById("btnOverview").setAttribute("aria-pressed","false");document.getElementById("btnOverview").textContent="Compact overview";if(scope==="ego"&&!egoId){scope="1-3";periodSelect.value=scope}selectedId=null;activeChain=null;document.getElementById("drawer").classList.remove("open");computeLayout(currentLayout,true);updateHash()};
     traditionSelect.onchange=()=>{activeTradition=traditionSelect.value||null;selectedId=null;activeChain=null;document.getElementById("drawer").classList.remove("open");computeLayout(currentLayout,true);updateHash()};
     layoutSelect.onchange=()=>{computeLayout(layoutSelect.value,true);updateHash()};
-    document.getElementById("btnIslamicNames").onclick=()=>{showIslamicNames=!showIslamicNames;try{localStorage.setItem("christ.showIslamicNames",String(showIslamicNames));}catch(_){}syncIslamicNameToggle();graphContent.querySelectorAll(".graph-card").forEach(b=>{const n=nodeMap.get(b.dataset.node);if(n){b.title=cardDisplayName(n)+" · "+n.traditionLabel;b.setAttribute("aria-label",cardDisplayName(n)+", "+formatDates(n)+", "+n.traditionLabel);}});document.querySelectorAll(".search-item[data-sid]").forEach(b=>{const n=nodeMap.get(b.dataset.sid),name=b.querySelector(".search-item-name");if(n&&name)name.textContent=cardDisplayName(n);});scheduleEdges();};
+    document.getElementById("btnIslamicNames").onclick=()=>{showIslamicNames=!showIslamicNames;try{localStorage.setItem("christ.showIslamicNames",String(showIslamicNames));}catch(_){}syncIslamicNameToggle();graphContent.querySelectorAll(".graph-card").forEach(b=>{const n=nodeMap.get(b.dataset.node);if(n){b.title=cardDisplayName(n)+" · "+n.traditionLabel;b.setAttribute("aria-label",cardDisplayName(n)+", "+formatDates(n)+", "+n.traditionLabel);}});if(searchResults.style.display==="block")searchInput.dispatchEvent(new Event("input"));if(biblicalMode()&&selectedId&&document.getElementById("drawer").classList.contains("open")){const body=document.getElementById("drawerBody"),saved=body.scrollTop;openDrawer(selectedId);body.scrollTop=saved;}scheduleEdges();};
     document.getElementById("btnOverview").onclick=function(){compact=!compact;this.setAttribute("aria-pressed",String(compact));this.textContent=compact?"Readable cards":"Compact overview";if(compact){priorScope=scope;scope=biblicalMode()?"biblical":"all";}else{scope=priorScope;}periodSelect.value=scope;computeLayout(currentLayout,true)};
     function toggleEdge(id,get,set){document.getElementById(id).onclick=function(){set(!get());this.classList.toggle(id==="toggleDebates"?"debates-on":"toggle-on",get());this.setAttribute("aria-pressed",String(get()));refreshSelection();const ids=new Set(visibleNodes.map(n=>n.id));document.getElementById("scopeStatus").textContent=scopeCount(visibleNodes.length,lineages.filter(e=>ids.has(e.source)&&ids.has(e.target)&&edgeVisible(e)).length)}}
     toggleEdge("toggleTeachers",()=>showTeachers,v=>showTeachers=v);
@@ -723,7 +722,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[t
       const q = foldSearch(searchInput.value);
       if (!q) { searchResults.style.display = "none"; return; }
       const matches = nodes.filter(n =>
-        foldSearch(displayName(n)).includes(q) ||
+        foldSearch(cardDisplayName(n)).includes(q) ||
         foldSearch(n.creed_tags).includes(q) ||
         foldSearch(n.works).includes(q) ||
         foldSearch(n.location).includes(q)
@@ -844,7 +843,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[t
     }
         function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
     function relationCard(e,n,dir){
-      return `<div class="rel-card"><button class="link-chip ${dir}" data-jump="${esc(n.id)}">${esc(displayName(n))} · ${esc(e.type.replaceAll("_"," "))}</button><div>${esc(e.note)}</div><div class="evidence ${isLead(e)?"pending":""}">${esc(e.evidence_status||"Research lead")}</div><div class="evidence">${esc(e.citation||"No edge-level citation supplied.")}</div></div>`;
+      return `<div class="rel-card"><button class="link-chip ${dir}" data-jump="${esc(n.id)}">${esc(cardDisplayName(n))} · ${esc(e.type.replaceAll("_"," "))}</button><div>${esc(e.note)}</div><div class="evidence ${isLead(e)?"pending":""}">${esc(e.evidence_status||"Research lead")}</div><div class="evidence">${esc(e.citation||"No edge-level citation supplied.")}</div></div>`;
     }
     document.addEventListener("keydown",e=>{
       if(e.key==="Escape"){if(panel.classList.contains("open"))closeResearch();else if(document.getElementById("keyModal").classList.contains("open"))document.getElementById("keyModal").classList.remove("open");else closeDrawer();return;}
