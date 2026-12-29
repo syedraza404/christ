@@ -109,14 +109,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[t
 @media(max-width:640px){
   html:not(:has(#researchPanel.open)){height:auto;min-height:100%}
   body:not(:has(#researchPanel.open)){height:auto;min-height:100dvh;overflow:visible}
-  body:not(:has(#researchPanel.open)) .workspace{flex:none;display:block;min-height:0;overflow:visible}
+  body:not(:has(#researchPanel.open)) .workspace{flex:none;display:block!important;min-height:0;min-width:0;max-width:100%;overflow:visible}
   body:not(:has(#researchPanel.open)) .graph-area{display:block;min-width:0;min-height:0}
-  body:not(:has(#researchPanel.open)) .graph-viewport{min-height:0;overflow:auto;overscroll-behavior:auto}
+  body:not(:has(#researchPanel.open)) .graph-viewport{min-height:0;min-width:0;max-width:100%;overflow:visible;overscroll-behavior:auto;touch-action:pan-y pinch-zoom}
+  body:not(:has(#researchPanel.open)) .graph-viewport:has(.graph-content.spread){overflow-x:auto;overflow-y:hidden;touch-action:pan-x pan-y pinch-zoom}
+  body:not(:has(#researchPanel.open)) .graph-viewport:not(:has(.graph-content.spread)) .graph-card{touch-action:pan-y pinch-zoom;box-shadow:none;transition:none}
+  html:not(:has(#researchPanel.open)){overflow-x:clip}
   body:not(:has(#researchPanel.open)) .graph-content{min-height:0}
   /* A profile gets nearly the full screen, with its own scrollable body. */
   body:not(:has(#researchPanel.open)) .drawer.open{position:fixed;inset:auto 0 0;height:92dvh;max-height:100dvh;z-index:30;box-shadow:0 -8px 28px #182a2e30}
   body:not(:has(#researchPanel.open)) .drawer-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding-bottom:max(13px,env(safe-area-inset-bottom))}
-  body:not(:has(#researchPanel.open)) .drawer-body>div{flex-shrink:0}
+  body:not(:has(#researchPanel.open)) .drawer-body>*{flex-shrink:0}
+  body:not(:has(#researchPanel.open)) .drawer-body{touch-action:pan-y pinch-zoom}
   body:not(:has(#researchPanel.open)) .drawer-close{min-width:36px;height:36px}
 }
 </style>
@@ -137,6 +141,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[t
 .biblical-scope .hint{white-space:normal}
 @media(max-width:640px){.comparative-bible,.comparative-islam{padding:10px}}
 </style>
+<style id="mobile-edge-tiles">.graph-content .edge-tiles{position:absolute;inset:0;pointer-events:none;z-index:-1;overflow:hidden}.graph-content .edge-tiles canvas{position:absolute;display:block;pointer-events:none;z-index:0}</style>
 </head>
 <body>
   <div class="sr-portfolio-bar" aria-label="Syed Raza website network"><a class="sr-portfolio-wordmark" href="https://syedraza.com/">Syed Raza</a><nav class="sr-portfolio-nav" aria-label="Public sociology projects"><a href="https://syedraza.com/public-sociology.html">Public Sociology</a><a href="https://st.syedraza.com/">Sociological Theory</a><a href="https://atlas.syedraza.com/">Networks of Knowledge</a><a href="https://islam.syedraza.com/">Constellations of Islam</a><a href="https://shia.syedraza.com/">Shia Islam</a><a href="https://christ.syedraza.com/" aria-current="page">Constellations of Christianities</a></nav></div>
@@ -378,7 +383,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[t
       const links=lineages.filter(e=>ids.has(e.source)&&ids.has(e.target)&&edgeVisible(e));
       document.getElementById("scopeStatus").textContent=scopeCount(visibleNodes.length,links.length);
       graphContent.className="graph-content"+(mode==="spread"?" spread":"")+(compact?" overview":"");
-      graphContent.replaceChildren(canvas);
+      clearMobileEdgeTiles();graphContent.replaceChildren(canvas);
       const groups=new Map();
       for(const n of visibleNodes){let key=(biblicalMode()||mode==="spread")?n.tradition:n.century;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(n);}
       if(!visibleNodes.length){const e=document.createElement("div");e.className="graph-empty";e.textContent="No thinkers in this selection. Try another period or tradition.";graphContent.append(e);}
@@ -403,7 +408,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[t
       const n=nodeMap.get(id);if(!n)return;
       let b=graphContent.querySelector(`[data-node="${CSS.escape(id)}"]`);
       if(!b){scope=scopeFor(n);periodSelect.value=scope;activeTradition=null;traditionSelect.value="";computeLayout(currentLayout,true);b=graphContent.querySelector(`[data-node="${CSS.escape(id)}"]`);}
-      if(b){b.scrollIntoView({block:"nearest",inline:"nearest",behavior:"auto"});refreshSelection();scheduleEdges();}
+      if(b){const r=b.getBoundingClientRect();const onScreen=r.bottom>0&&r.top<window.innerHeight&&r.right>0&&r.left<window.innerWidth;if(!mobileNetwork()||!onScreen)b.scrollIntoView({block:"nearest",inline:"nearest",behavior:"auto"});refreshSelection();scheduleEdges();}
     }
     function directNeighbors(){
       const s=new Set(activeChain||[]);
@@ -417,17 +422,25 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[t
         b.setAttribute("aria-pressed",String(id===selectedId));
       });scheduleEdges();
     }
+    const mobileNetwork=()=>window.matchMedia("(max-width:640px)").matches;
+    let mobileEdgeObserver=null,mobileEdgeLayer=null;
+    function clearMobileEdgeTiles(){if(mobileEdgeObserver){mobileEdgeObserver.disconnect();mobileEdgeObserver=null;}if(mobileEdgeLayer){mobileEdgeLayer.remove();mobileEdgeLayer=null;}}
     function scheduleEdges(){if(edgeFrame)cancelAnimationFrame(edgeFrame);edgeFrame=requestAnimationFrame(()=>{edgeFrame=0;drawEdges()})}
     function drawEdges(){
+      clearMobileEdgeTiles();
       if(!graphContent.isConnected||!graphContent.clientWidth||!graphContent.clientHeight)return;
-      const W=graphContent.clientWidth,H=graphContent.clientHeight;
-      // Limit raster buffer size while preserving CSS dimensions on long, fully expanded networks.
-      const ratio=Math.min(window.devicePixelRatio||1,1.5,8192/Math.max(W,H));canvas.width=Math.max(1,Math.round(W*ratio));canvas.height=Math.max(1,Math.round(H*ratio));canvas.style.width=W+"px";canvas.style.height=H+"px";ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,W,H);
+      const W=graphContent.clientWidth,H=graphContent.clientHeight,mobile=mobileNetwork();
+      // The desktop keeps the single board. Phones use small, lazily painted tiles to
+      // avoid a giant, frequently repainted canvas as the browser toolbar hides or reveals.
+      canvas.style.display=mobile?"none":"block";
+      if(mobile){canvas.width=1;canvas.height=1;canvas.style.width="1px";canvas.style.height="1px";}
+      else{const ratio=Math.min(window.devicePixelRatio||1,1.5,8192/Math.max(W,H));canvas.width=Math.max(1,Math.round(W*ratio));canvas.height=Math.max(1,Math.round(H*ratio));canvas.style.width=W+"px";canvas.style.height=H+"px";ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,W,H);}
       if(currentLayout==="centuries"&&!selectedId&&!showDebates)return;
       const bounds=graphContent.getBoundingClientRect(),cardRects=new Map();
       graphContent.querySelectorAll(".graph-card").forEach(b=>{const r=b.getBoundingClientRect();cardRects.set(b.dataset.node,{x:r.left-bounds.left,y:r.top-bounds.top,w:r.width,h:r.height})});
       const related=directNeighbors(),chainSet=new Set(activeChain||[]);
-      function draw(e,debate=false){
+      function draw(e,debate=false,context=ctx,tile=null){
+        const ctx=context;
         const a=cardRects.get(e.source),b=cardRects.get(e.target);if(!a||!b)return;
         const direct=selectedId&&(e.source===selectedId||e.target===selectedId),chain=chainSet.has(e.source)&&chainSet.has(e.target);
         if(selectedId&&!direct&&!chain)return;
@@ -435,6 +448,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[t
         const dx=x2-x1,dy=y2-y1;
         if(Math.abs(dy)<=Math.min(a.h,b.h)*.65){x1=dx>0?a.x+a.w:a.x;x2=dx>0?b.x:b.x+b.w;y1=a.y+a.h/2;y2=b.y+b.h/2;}
         else{y1=dy>0?a.y+a.h:a.y;y2=dy>0?b.y:b.y+b.h;}
+        if(tile&&(Math.max(x1,x2)+10<tile.x||Math.min(x1,x2)-10>tile.x+tile.w||Math.max(y1,y2)+10<tile.y||Math.min(y1,y2)-10>tile.y+tile.h))return;
         ctx.save();ctx.globalAlpha=(direct||chain)?0.98:debate?0.75:0.65;ctx.lineWidth=direct||chain?2.2:1.25;
         ctx.strokeStyle=biblicalMode()?(bibKin.has(e.type)?"#956016":bibText.has(e.type)?"#176f80":bibConflict.has(e.type)?"#a63e34":"#76518b"):chain?"#956016":direct?(e.target===selectedId?"#956016":"#176f80"):debate?(e.type==="critique"?"#a63e34":"#286448"):isLead(e)?"#697979":teacherTypes.has(e.type)?"#956016":textTypes.has(e.type)?"#176f80":"#76518b";
         ctx.setLineDash(biblicalMode()?(bibKin.has(e.type)?[]:bibText.has(e.type)?[3,4]:[7,4]):debate?[6,4]:isLead(e)?[2,5]:textTypes.has(e.type)?[4,4]:teacherTypes.has(e.type)?[]:[8,4]);ctx.beginPath();ctx.moveTo(x1,y1);
@@ -442,14 +456,37 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[t
         if(direct||chain){const ang=Math.atan2(y2-y1,x2-x1),len=5;ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-len*Math.cos(ang-.5),y2-len*Math.sin(ang-.5));ctx.lineTo(x2-len*Math.cos(ang+.5),y2-len*Math.sin(ang+.5));ctx.closePath();ctx.fill();}
         ctx.restore();
       }
-      if(currentLayout!=="centuries"||selectedId)for(const e of lineages)if(edgeVisible(e))draw(e);
-      if(showDebates)for(const e of debates)draw(e,true);
+      const edgeList=(currentLayout!=="centuries"||selectedId)?lineages.filter(edgeVisible):[];
+      const debateList=showDebates?debates:[];
+      if(!mobile){for(const e of edgeList)draw(e);for(const e of debateList)draw(e,true);return;}
+      if(!edgeList.length&&!debateList.length)return;
+      const layer=document.createElement("div");layer.className="edge-tiles";layer.setAttribute("aria-hidden","true");graphContent.prepend(layer);mobileEdgeLayer=layer;
+      const tileMap=new Map(),tileWidth=1000,tileHeight=900;
+      const paint=tile=>{
+        if(tile.painted||!tile.el.isConnected)return;
+        const ratio=Math.min(window.devicePixelRatio||1,1.25),el=tile.el;
+        el.width=Math.max(1,Math.ceil(tile.w*ratio));el.height=Math.max(1,Math.ceil(tile.h*ratio));
+        const context=el.getContext("2d");if(!context)return;
+        context.setTransform(ratio,0,0,ratio,-tile.x*ratio,-tile.y*ratio);
+        for(const e of edgeList)draw(e,false,context,tile);
+        for(const e of debateList)draw(e,true,context,tile);
+        tile.painted=true;
+      };
+      const release=tile=>{if(!tile.painted)return;tile.el.width=1;tile.el.height=1;tile.painted=false;};
+      for(let y=0;y<H;y+=tileHeight)for(let x=0;x<W;x+=tileWidth){
+        const w=Math.min(tileWidth,W-x),height=Math.min(tileHeight,H-y),el=document.createElement("canvas");el.width=1;el.height=1;el.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${height}px`;layer.append(el);tileMap.set(el,{el,x,y,w,h:height,painted:false});
+      }
+      if(typeof IntersectionObserver!=="undefined"){
+        mobileEdgeObserver=new IntersectionObserver(entries=>{if(mobileEdgeLayer!==layer)return;for(const entry of entries){const tile=tileMap.get(entry.target);if(!tile)continue;if(entry.isIntersecting)paint(tile);else release(tile);}},{root:null,rootMargin:"700px 400px",threshold:0});
+        for(const el of tileMap.keys())mobileEdgeObserver.observe(el);
+      }else for(const tile of tileMap.values())paint(tile);
     }
     function updateCardSize(){document.documentElement.style.setProperty("--card-width",Math.round(190*cardScale)+"px");document.documentElement.style.setProperty("--card-font",Math.round(14*cardScale)+"px");document.getElementById("zoomReadout").textContent=Math.round(cardScale*100)+"%";scheduleEdges()}
     function zoomBy(factor){cardScale=Math.max(.85,Math.min(1.45,cardScale*factor));updateCardSize()}
     function render(){scheduleEdges()}
-    if(typeof ResizeObserver!=="undefined"){const ro=new ResizeObserver(()=>scheduleEdges());ro.observe(graphContent);ro.observe(viewport);}
-    window.addEventListener("resize",scheduleEdges);
+    let lastGraphSize="",lastWindowWidth=window.innerWidth;
+    if(typeof ResizeObserver!=="undefined"){const ro=new ResizeObserver(()=>{const size=graphContent.clientWidth+"x"+graphContent.clientHeight;if(size===lastGraphSize)return;lastGraphSize=size;scheduleEdges();});ro.observe(graphContent);ro.observe(viewport);}
+    window.addEventListener("resize",()=>{const width=window.innerWidth;if(mobileNetwork()&&width===lastWindowWidth)return;lastWindowWidth=width;scheduleEdges();},{passive:true});
 
     // BFS Shortest Path back to 1st-century / root node
     function computeShortestChain(targetId) {
